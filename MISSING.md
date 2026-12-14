@@ -8,7 +8,7 @@ Har bir faylni shu yo'lga (`rub/` ichiga) qo'ying.
 
 | Fayl | Nimaga ta'sir qiladi |
 |---|---|
-| `games/mines/demo/mines-engine.js`, `games/mines/demo/transport.js`, `games/mines/demo/wallet.js` | Mines o'yini (bo'sh ekran) |
+| ~~`games/mines/demo/*`~~ | ✅ Qayta yozildi (Mines ishlaydi) |
 | `games/upgrade/demo/demo-engine.js`, `games/upgrade/demo/up-engine.js`, `games/upgrade/demo/gift-catalog.js`, `games/upgrade/up-pc.js`, `games/upgrade/up-pc.css`, `games/upgrade/msfx/map.json` | Upgrade o'yini (bo'sh ekran) |
 | `games/plinko/demo-transport.js` | Plinko: "Демо не загрузилось" |
 | `assets/game-kit/gift-entry.js`, `assets/game-kit/share-game.js`, `assets/game-kit/currency-icons-stars1002-gram1117.woff2` | Barcha o'yinlar: sovg'a bilan kirish, ulashish, valyuta ikonkasi |
