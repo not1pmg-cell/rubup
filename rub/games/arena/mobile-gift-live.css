@@ -1,0 +1,22 @@
+ 
+@media (max-width: 767.98px) {
+  html body .gk.ar-game.ar-gift-live:has(.gg-gift-progress--large:not([hidden])) .gk-shell--side > .gk-stage {
+    flex: 1 1 0; min-height: 190px; height: auto; max-height: none;
+  }
+  html body .gk.ar-game.ar-gift-live:has(.gg-gift-progress--large:not([hidden])) .gk-shell--side > .gk-panel {
+    flex: 0 0 auto; min-height: 0;
+  }
+  html body .gk.ar-game.ar-gift-live .gk-panel__foot { flex: none; margin: 0; }
+  html body .gk.ar-game.ar-gift-live :is(.gk-pseg, .gk-pgifts, .gg-stake, .gg-choice-wrap) { display: none !important; }
+  html body .gk.ar-game.ar-gift-live .gg-status { font-size: 15px; line-height: 20px; }
+}
+ 
+@media (max-width: 767.98px) {
+  html body .gk.ar-game .gg-gift-progress--large .gg-gift-progress__end:last-child:not(:first-child),
+  html body .gk.ar-game .gg-gift-progress--large .gg-gift-progress__track { display: none !important; }
+}
+ 
+@media (max-width: 767.98px) and (max-height: 600px) {
+  html body .gk.ar-game .gg-gift-progress--large > .gg-gift-progress__end:first-child { grid-template-columns: 80px minmax(0, 1fr); }
+  html body .gk.ar-game .gg-gift-progress--large > .gg-gift-progress__end:first-child img { width: 80px; height: 80px; }
+}

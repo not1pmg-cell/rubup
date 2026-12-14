@@ -1,0 +1,15 @@
+ 
+@media (max-width: 1023.98px) {
+  .toast-region.toast-region--phone {
+    left: 16px; right: 16px;
+    bottom: calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom));    
+    align-items: center;
+  }
+  dialog > .toast-region.toast-region--phone {
+    position: absolute;
+    bottom: max(calc(96px + env(safe-area-inset-bottom)), var(--mini-toast-bottom, 0px));
+  }
+  dialog:has(.chat__composer) > .toast-region.toast-region--phone {
+    bottom: max(calc(128px + env(safe-area-inset-bottom)), var(--mini-toast-bottom, 0px));
+  }
+}

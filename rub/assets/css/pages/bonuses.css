@@ -1,0 +1,16 @@
+ 
+.acc.bn { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.bn-hero { margin-top: 2px; }
+.bn-hero .hp { margin: 0; }
+.bn-topup { margin-top: 18px; }
+.bn-topup .tb-live, .bn-topup .w-tb { margin: 0; max-width: none; }
+.bn-rail { margin-top: 14px; }
+.bn-guest { margin-top: 18px; padding: 22px 18px; border-radius: 22px; text-align: center; background: var(--s1, #222840);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); display: grid; justify-items: center; gap: 10px; }
+.bn-guest__h { margin: 0; font-family: var(--font-display, 'Unbounded', system-ui, sans-serif); font-weight: 700; font-size: 19px; }
+.bn-guest__p { margin: 0; max-width: 420px; font-weight: 600; font-size: 14px; line-height: 1.45; color: var(--muted, #A0ABC7); }
+@media (min-width: 1024px) {
+  .acc.bn { gap: 8px; }
+  .bn-topup { margin-top: 26px; }
+  .bn-rail { margin-top: 20px; }
+}

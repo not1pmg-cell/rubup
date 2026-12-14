@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="pav" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7EBBF8"/><stop offset="1" stop-color="#2E6FD8"/>
+    </linearGradient>
+    <linearGradient id="pavL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5AA6F4"/><stop offset="1" stop-color="#2A66CE"/>
+    </linearGradient>
+    <linearGradient id="pavR" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A86EC"/><stop offset="1" stop-color="#1F55BD"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" fill="#15181E"/>
+  <!-- корона -->
+  <polygon points="178,178 256,178 216,254 128,254" fill="#DCEBFB"/>
+  <polygon points="178,178 118,254 128,254" fill="#BBDCFA"/>
+  <polygon points="256,178 334,178 384,254 296,254 216,254" fill="#4D9FF5"/>
+  <polygon points="178,178 118,254 216,254" fill="#EAF4FE"/>
+  <polygon points="334,178 396,254 384,254" fill="#2F7FE8"/>
+  <polygon points="334,178 384,254 296,254" fill="#3B8FF0"/>
+  <!-- рундист -->
+  <polygon points="118,254 396,254 394,262 120,262" fill="#9ECDF9"/>
+  <!-- павильон -->
+  <polygon points="120,262 205,262 256,436" fill="url(#pavL)"/>
+  <polygon points="205,262 309,262 256,436" fill="url(#pav)"/>
+  <polygon points="309,262 394,262 256,436" fill="url(#pavR)"/>
+  <polygon points="120,262 256,436 200,300" fill="#4C97F0" opacity=".55"/>
+  <!-- искра -->
+  <path d="M404 74 L418 118 L462 132 L418 146 L404 190 L390 146 L346 132 L390 118 Z" fill="#fff"/>
+</svg>

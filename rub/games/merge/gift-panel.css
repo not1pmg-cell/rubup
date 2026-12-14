@@ -1,0 +1,41 @@
+ 
+html body.gm-page .gk[data-gg-more="merge"].gk-pseg-on .gk-pseg { order:-4; flex-shrink:0; }
+html body.gm-page .gk[data-gg-more="merge"].gk-pseg-on .gg-stake-control { order:-3; min-width:0; flex-shrink:0; }
+html body.gm-page .gk[data-gg-more="merge"].gk-pseg-on .gk-pgifts__list { max-height:234px; }
+html body.gm-page .gk[data-gg-more="merge"].gk-pkind-gift .gk-panel__body > .gk-tabs,
+html body.gm-page .gk[data-gg-more="merge"].gk-pkind-gift [data-gk-pane="auto"] { display:none!important; }
+html body.gm-page .gk[data-gg-more="merge"].gk-pseg-on .gk-panel__body { --gm-spread:0px!important; --gm-row-h:56px!important; }
+
+ 
+@media (max-width: 1023.98px) {
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel > .gk-panel__foot {
+    order: 2 !important; margin: 8px 0 0 !important;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk-pkind-gift .gk-pgifts__list {
+    max-height: clamp(128px, calc(100dvh - 420px), 220px); margin-bottom: 0;
+  }
+}
+
+ 
+@media (max-width: 639.98px) {
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame,
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side {
+    height: auto; min-height: 100dvh; overflow: visible;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-stage {
+    flex: 0 0 auto; height: calc(100vw + 80px) !important;
+    min-height: calc(100vw + 80px) !important; max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+  html body.gm-page .gm.is-phone .gm-board { inset: 4px; gap: 8px; }
+  html body.gm-page .gm.is-phone .gm-board.is-idle .gm-cell__ph { background-size: 80%; }
+  html body.gm-page .gm.is-phone .gm-gift { left: 5%; top: 4%; width: 90%; height: 90%; }
+  html body.gm-page .gk.gm-mini-phone.gk-pseg-on .gk-panel__body > .gk-pseg {
+    flex: 1 0 100% !important; width: 100%; min-width: 0; align-self: stretch;
+  }
+  html body.gm-page .gk.gm-mini-phone .gk-panel {
+    padding: 8px 12px 10px; --gk-gap: 6px; --gk-cta-h: 48px;
+  }
+  html body.gm-page .gk.gm-mini-phone .gk-panel__body { row-gap: 6px; }
+  html body.gm-page .gk.gm-mini-phone .gk-panel__foot { gap: 6px; margin-bottom: 0; }
+}

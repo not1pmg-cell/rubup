@@ -1,0 +1,59 @@
+ 
+
+@property --bt-ring { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-ring2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-glow { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-pill1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-pill2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-chip { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-chipink { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-cap-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-cap1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-cap2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-cap-base { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-cap-k { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-ban1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --bt-ban2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+ 
+.gs.bt-on {
+  transition: --bt-ring 1.1s ease, --bt-ring2 1.1s ease, --bt-glow 1.1s ease, --bt-pill1 1.1s ease, --bt-pill2 1.1s ease,
+    --bt-chip 1.1s ease, --bt-chipink 1.1s ease, --bt-cap-line 1.1s ease, --bt-cap1 1.1s ease, --bt-cap2 1.1s ease,
+    --bt-cap-base 1.1s ease, --bt-cap-k 1.1s ease, --bt-ban1 1.1s ease, --bt-ban2 1.1s ease;
+}
+
+ 
+.gs.bt-on {
+  --bt-cap-line: rgba(255, 255, 255, .22); --bt-cap1: rgba(255, 255, 255, .17); --bt-cap2: rgba(255, 255, 255, .07);
+  --bt-cap-base: rgba(14, 14, 30, .5); --bt-cap-k: rgba(255, 255, 255, .62);
+}
+
+ 
+.gs.bt-on[data-gs][data-look="base"] {
+  --bt-ring: #C3CCDF; --bt-ring2: #606A82; --bt-glow: rgba(34, 12, 96, .45);
+  --bt-pill1: #8A5AF6; --bt-pill2: #A655F6; --bt-chip: rgba(30, 8, 80, .5); --bt-chipink: #FFE08A;
+}
+ 
+.gs.bt-gx[data-gs][data-look="fs"] { --bt-ring: #A78BFF; --bt-ring2: rgba(36, 18, 92, .95); --bt-glow: rgba(140, 100, 255, .55); --bt-pill1: #7C5CFF; --bt-pill2: #B44BFF; --bt-chip: rgba(18, 8, 48, .72); --bt-chipink: #ECE2FF;
+  --bt-fr1: #A78BFF; --bt-fr2: rgba(36, 18, 92, .95); --bt-frg: rgba(140, 100, 255, .55); }
+.gs.bt-gx[data-gs][data-look="super"] { --bt-ring: #FF7EC4; --bt-ring2: rgba(92, 14, 70, .95); --bt-glow: rgba(255, 80, 170, .55); --bt-pill1: #FF4FA3; --bt-pill2: #FF8A4C; --bt-chip: rgba(52, 6, 40, .72); --bt-chipink: #FFE3F1;
+  --bt-fr1: #FF7EC4; --bt-fr2: rgba(92, 14, 70, .95); --bt-frg: rgba(255, 80, 170, .55); }
+.gs.bt-nb[data-gs][data-look="fs"] { --bt-ring: #7FE3FF; --bt-ring2: rgba(10, 48, 92, .95); --bt-glow: rgba(70, 200, 255, .55); --bt-pill1: #2FB0FF; --bt-pill2: #6A7CFF; --bt-chip: rgba(6, 22, 54, .72); --bt-chipink: #DFF6FF;
+  --bt-fr1: #7FE3FF; --bt-fr2: rgba(10, 48, 92, .95); --bt-frg: rgba(70, 200, 255, .55); }
+.gs.bt-nb[data-gs][data-look="super"] { --bt-ring: #FFD36E; --bt-ring2: rgba(44, 20, 96, .95); --bt-glow: rgba(160, 110, 255, .55); --bt-pill1: #7B4DFF; --bt-pill2: #C38BFF; --bt-chip: rgba(24, 10, 56, .72); --bt-chipink: #FFE7A8;
+  --bt-fr1: #FFD36E; --bt-fr2: rgba(44, 20, 96, .95); --bt-frg: rgba(160, 110, 255, .55); }
+.gs.bt-cr[data-gs][data-look="fs"] { --bt-ring: #7CF5C8; --bt-ring2: rgba(8, 64, 56, .95); --bt-glow: rgba(60, 230, 170, .5); --bt-pill1: #1FCB8A; --bt-pill2: #18A6C9; --bt-chip: rgba(4, 34, 30, .72); --bt-chipink: #DFFFF2;
+  --bt-fr1: #7CF5C8; --bt-fr2: rgba(8, 64, 56, .95); --bt-frg: rgba(60, 230, 170, .5); }
+.gs.bt-cr[data-gs][data-look="super"] { --bt-ring: #FF9AAE; --bt-ring2: rgba(96, 10, 34, .95); --bt-glow: rgba(255, 70, 110, .5); --bt-pill1: #FF4D6D; --bt-pill2: #C2185B; --bt-chip: rgba(54, 4, 20, .72); --bt-chipink: #FFE4EA;
+  --bt-fr1: #FF9AAE; --bt-fr2: rgba(96, 10, 34, .95); --bt-frg: rgba(255, 70, 110, .5); }
+
+ 
+.gs[data-gs][data-layout].bt-on[data-look] .gs-plate {
+  background: linear-gradient(90deg, var(--bt-pill1) 0%, var(--bt-pill2) 100%);
+  box-shadow: 0 4px 14px var(--bt-glow), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+
+ 
+.gs.bt-on[data-look="fs"] .gs-board,
+.gs.bt-on[data-look="super"] .gs-board { box-shadow: 0 0 0 2px var(--bt-fr1), 0 0 0 5px var(--bt-fr2), 0 0 30px var(--bt-frg), 0 16px 34px rgba(0, 0, 0, .5) !important; }
+.gs.bt-mix .gs-board { transition: box-shadow 1.1s ease; }

@@ -1,0 +1,14 @@
+ 
+@media (max-width: 859.98px) {
+  html body .gk.gk--fit-frame .gk-cta {
+    --gk-ctl-glow: inset 0 1px 0 rgba(255, 255, 255, .28);
+    --gk-ctl-glow-hover: inset 0 1px 0 rgba(255, 255, 255, .34);
+    --gk-ctl-glow-press: inset 0 1px 0 rgba(255, 255, 255, .18);
+    --gk-cta-edge: var(--gk-ctl-glow);
+    --gk-cta-edge-press: var(--gk-ctl-glow-press);
+    --accent-glow: 0 0 0 transparent;
+  }
+  html body .gk.gk--fit-frame .gk-cta[data-state="cashout"] {
+    box-shadow: var(--gk-ctl-glow) !important;
+  }
+}

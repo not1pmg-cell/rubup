@@ -1,0 +1,22 @@
+ 
+
+ 
+.gs .gs-sky, .gs .gs-scene, .gs .gs-bolts, .gs .gs-logo, .gs .gs-dock { display: none !important; }
+
+ 
+.gs.is-low *, .gs.is-low *::before, .gs.is-low *::after,
+html.gs-low .gs-dlg, html.gs-low .gs-dlg *, html.gs-low .gs-dlg::backdrop {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+ 
+.gs.is-low .gs-card__em, .gs.is-low .gs-over__rays, .gs.is-low .gs-big__rays, .gs.is-low .gs-big__glow,
+.gs.is-low .gs-intro__em, .gs.is-low .gs-big__icon, .gs.is-low .gs-buy__ic,
+html.gs-low .gs-pickbuy__em { animation: none !important; }
+ 
+.gs.is-low .gs-card__em, .gs.is-low .gs-intro__em, .gs.is-low .gs-big__icon, .gs.is-low .gs-buy__ic,
+html.gs-low .gs-pickbuy__em { filter: none !important; }
+ 
+.gs.is-low .gs-confetti i:nth-child(2n) { display: none; }
+
+ 
+.gs.is-offscreen * { animation-play-state: paused !important; }

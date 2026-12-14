@@ -1,0 +1,35 @@
+.cr[data-cw-season="winter"] {
+  --road: #8093b1;
+  --dash: #c3d1de;
+  --cw-pavement: linear-gradient(#e5d9d326, #e5d9d326), url("packed-road.webp");
+  background-color: var(--road);
+}
+
+.cr[data-cw-season="winter"] .cr-road,
+.cr[data-cw-season="winter"] .cr-road::before {
+  background-color: var(--road);
+  background-image: var(--cw-pavement);
+  background-size: calc(3 * var(--lane)) calc(3 * var(--lane));
+  background-position: 0 var(--spr-y);
+  background-repeat: repeat;
+}
+
+ 
+.cr[data-cw-season="winter"] .cr-road::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 240px;
+  background-position: 0 calc(var(--spr-y) + 240px);
+  pointer-events: none;
+}
+
+.cr[data-cw-season="winter"] .cr-mh__d { content: url("iron-cover.webp"); }
+.cr[data-cw-season="winter"] .cr-mh__g { content: url("brass-cover.webp"); }
+.cr[data-cw-season="winter"] .cr-lane .cr-bar {
+  content: url("barrier-candy.webp");
+}
+.cr[data-cw-season="winter"] :is(.cr-side, .cr-end),
+.cr[data-cw-season="winter"] :is(.cr-side, .cr-end)::before {
+  background-color: #e6ecfb;
+}

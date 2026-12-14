@@ -1,0 +1,17 @@
+ 
+.cr[data-cw-season="winter"] .cr-car {
+  object-fit: fill;
+  filter: drop-shadow(0 calc(2px * var(--s)) calc(2px * var(--s)) #3547644d);
+}
+.cr[data-cw-season="winter"] .cr-car[src*="car-black"] { content: url("winter-van.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car2-"] { content: url("santa-mail.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car4-"] { content: url("snowcat.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car-sport"] { content: url("racing-mobile.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car6-"] { content: url("fir-sled.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car7-"] { content: url("ski-patrol.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car8-"] { content: url("brass-sleigh.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car10-"] { content: url("postal-mobile.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="scooter"] { content: url("courier-sled.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car-taxi"] { content: url("reindeer-team.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car13-"] { content: url("snowplow.webp"); }
+.cr[data-cw-season="winter"] .cr-car[src*="car14-"] { content: url("ice-bobsled.webp"); }

@@ -1,0 +1,16 @@
+
+ 
+html.mini-fair1002 body :is(dialog.pk-dlg:has(.gk-fair__go),dialog.cr-dlg[data-fair],dialog.jm-dlg:has(.gk-fair__go),.up-modal__card--fair) {
+  width: min(480px, calc(100vw - 24px)); max-width: 480px; min-width: 0;
+}
+html.mini-fair1002 body :is(dialog.pk-dlg:has(.gk-fair__go),dialog.cr-dlg[data-fair],dialog.jm-dlg:has(.gk-fair__go)) {
+  max-height: min(88dvh, 780px);
+}
+html.mini-fair1002 body .gk-fair__intro { margin-bottom: 12px; }
+html.mini-fair1002 body .gk-fair__box .gk-fair__res :is(p,span) { margin: 0; }
+html.mini-fair1002 body .gk-fair__more :is(.cr-dlg__list,.pk-kv,.up-fair,.up-fair2,.up-frs) {
+  font-size: 11.5px; line-height: 1.4;
+}
+html.mini-fair1002 body .gk-fair__more :is(dd,.up-hash) { overflow-wrap: anywhere; font-size: 11px; }
+html.mini-fair1002 body .gk-fair__more .pk-kv { gap: 6px; margin: 10px 0; }
+html.mini-fair1002 body .gk-fair__more .up-fair2 { grid-template-columns: 1fr; margin: 12px 0; }
