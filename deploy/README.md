@@ -16,6 +16,6 @@ certbot --nginx -d sizning.domen
 
 So'ng @BotFather → botingiz → Bot Settings → Menu Button (yoki /newapp) da URL: `https://sizning.domen/rub/`
 
-- Admin panel: `https://sizning.domen/admin` (login: istalgan, parol: `.env` dagi `ADMIN_PASSWORD`)
+- Admin panel: Telegram'da botga `/admin` yozing (ID'ingiz `.env` dagi `ADMIN_IDS` da bo'lishi kerak)
 - Ma'lumotlar: `/opt/rubup/server/data.json` (zaxira nusxa oling)
 - Yangilash: `cd /opt/rubup && git pull && systemctl restart rubup`
