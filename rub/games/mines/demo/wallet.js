@@ -1,7 +1,7 @@
 /* RubUP Mines — demo wallet (restored). Shares the site demo balance in localStorage. */
 (function () {
   "use strict";
-  var KEY = "rubup-demo-wallet", START = 1e7, FIELDS = ["rub", "balance", "rubles", "amount"];
+  var KEY = "rubup-demo-wallet", START = 0, FIELDS = ["rub", "balance", "rubles", "amount"];
   var mem = null, subs = [];
   var inFrame = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
   function read() { try { return localStorage.getItem(KEY); } catch (e) { return mem; } }
@@ -30,7 +30,7 @@
     },
     debit: function (n) { n = Number(n) || 0; if (!(n > 0)) return true; var b = W.exact(); if (b + 1e-9 < n) return false; W.set(b - n); return true; },
     credit: function (n) { n = Number(n) || 0; return n > 0 ? W.set(W.exact() + n) : W.exact(); },
-    refill: function () { W.set(START); return W.get(); },
+    refill: function () { return W.get(); },
     onChange: function (f) { if (typeof f === "function") subs.push(f); return function () { subs = subs.filter(function (g) { return g !== f; }); }; }
   };
   window.addEventListener("storage", function (e) { if (e.key === KEY) notify(W.get()); });
