@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RubUP admin</title>
+<style>
+  :root { color-scheme: dark; --bg:#12141d; --card:#1b1e2b; --line:#2a2e40; --muted:#8a90a8; --acc:#6d5cff; --ok:#2fbf71; --bad:#ef5b5b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:#e9ebf5; font:15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 14px 60px; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:10px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric: tabular-nums; }
+  .stat span { color:var(--muted); font-size:13px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); flex:1; min-width:140px; }
+  input { padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#11131b; color:inherit; font:inherit; }
+  button { padding:10px 14px; border-radius:10px; border:0; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:#2a2e40; }
+  button.danger { background:#3a2026; color:#ffb3b3; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; border-top:0; }
+  td.num { font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .link { word-break:break-all; font-size:13px; color:#b9b2ff; }
+  .off { opacity:.5; }
+  .msg { min-height:20px; font-size:13px; margin-top:8px; }
+  .msg.ok { color:var(--ok); } .msg.bad { color:var(--bad); }
+  .muted { color:var(--muted); font-size:13px; }
+  .scroll { overflow-x:auto; }
+  @media (max-width:560px){ .stats{grid-template-columns:1fr 1fr 1fr} .stat b{font-size:18px} }
+</style>
+</head>
+<body>
+<main>
+  <h1>RubUP admin</h1>
+
+  <section class="card stats">
+    <div class="stat"><b id="s-users">0</b><span>Foydalanuvchilar</span></div>
+    <div class="stat"><b id="s-refs">0</b><span>Referal orqali kelgan</span></div>
+    <div class="stat"><b id="s-given">0</b><span>Berilgan TON</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Bonus sozlamalari</h2>
+    <form id="f-settings" class="row">
+      <label>Welcome bonus (TON)<input name="welcome_ton" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Har bir referal uchun (TON)<input name="ref_ton" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>1 TON necha ₽<input name="ton_rate" type="number" min="0.01" step="any" inputmode="decimal"></label>
+      <button type="submit">Saqlash</button>
+    </form>
+    <div class="msg" id="m-settings"></div>
+    <p class="muted">Yangi foydalanuvchi 0 balans bilan boshlaydi. Welcome bonus birinchi kirishda bir marta beriladi. Referal bonusi taklif qilgan odamga, u ilovani keyingi safar ochganda tushadi.</p>
+  </section>
+
+  <section class="card">
+    <h2>Bonus link yaratish</h2>
+    <form id="f-code" class="row">
+      <label>Summa (TON)<input name="ton" type="number" min="0" step="any" required inputmode="decimal"></label>
+      <label>Necha kishi ishlata oladi (0 = cheksiz)<input name="max_uses" type="number" min="0" step="1" value="100"></label>
+      <label>Izoh (o'yinchiga ko'rinadi)<input name="note" maxlength="80" placeholder="Bonus po ssylke"></label>
+      <label>Kod (ixtiyoriy)<input name="code" maxlength="32" placeholder="avto"></label>
+      <button type="submit">Yaratish</button>
+    </form>
+    <div class="msg" id="m-code"></div>
+  </section>
+
+  <section class="card">
+    <h2>Bonus linklar</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Link</th><th>TON</th><th>Ishlatildi</th><th></th></tr></thead>
+      <tbody id="codes"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Oxirgi foydalanuvchilar</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Ism</th><th>Telegram ID</th><th>Kim taklif qildi</th><th>Olgan TON</th><th>Kelgan</th></tr></thead>
+      <tbody id="users"></tbody>
+    </table></div>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const date = (t) => t ? new Date(t).toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "";
+let filled = false;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Xato " + r.status);
+  return d;
+}
+function msg(el, text, ok = true) { el.textContent = text; el.className = "msg " + (ok ? "ok" : "bad"); if (ok) setTimeout(() => { el.textContent = ""; }, 2500); }
+
+function draw(s) {
+  $("#s-users").textContent = s.stats.users;
+  $("#s-refs").textContent = s.stats.refs;
+  $("#s-given").textContent = s.stats.given_ton;
+  if (!filled) {
+    const f = $("#f-settings");
+    for (const k of ["welcome_ton", "ref_ton", "ton_rate"]) f.elements[k].value = s.settings[k];
+    filled = true;
+  }
+  $("#codes").innerHTML = s.codes.length ? s.codes.map((c) => `<tr class="${c.active ? "" : "off"}">
+      <td><div class="link">${esc(c.link)}</div><div class="muted">${esc(c.note || "")}${c.active ? "" : " · o'chirilgan"}</div></td>
+      <td class="num">${c.ton}</td>
+      <td class="num">${c.uses} / ${c.max_uses || "∞"}</td>
+      <td class="num"><button class="ghost" data-copy="${esc(c.link)}">Nusxa</button> <button class="ghost" data-toggle="${esc(c.code)}">${c.active ? "O'chirish" : "Yoqish"}</button> <button class="danger" data-del="${esc(c.code)}">✕</button></td>
+    </tr>`).join("") : `<tr><td colspan="4" class="muted">Hali link yo'q</td></tr>`;
+  $("#users").innerHTML = s.users.length ? s.users.map((u) => `<tr>
+      <td>${esc(u.name)}${u.username ? ` <span class="muted">@${esc(u.username)}</span>` : ""}</td>
+      <td class="num">${esc(u.id)}</td><td class="num">${esc(u.ref_by || "")}</td>
+      <td class="num">${u.got_ton || 0}</td><td class="num">${date(u.created)}</td></tr>`).join("") : `<tr><td colspan="5" class="muted">Hali hech kim kirmagan</td></tr>`;
+}
+const load = () => api("/bapi/admin/state").then(draw).catch((e) => msg($("#m-settings"), e.message, false));
+
+$("#f-settings").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try { draw(await api("/bapi/admin/settings", { welcome_ton: f.welcome_ton.value, ref_ton: f.ref_ton.value, ton_rate: f.ton_rate.value })); msg($("#m-settings"), "Saqlandi"); }
+  catch (err) { msg($("#m-settings"), err.message, false); }
+});
+$("#f-code").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    draw(await api("/bapi/admin/code", { ton: f.ton.value, max_uses: f.max_uses.value, note: f.note.value, code: f.code.value }));
+    f.code.value = ""; msg($("#m-code"), "Link yaratildi");
+  } catch (err) { msg($("#m-code"), err.message, false); }
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-copy], button[data-toggle], button[data-del]");
+  if (!b) return;
+  if (b.dataset.copy) { await navigator.clipboard?.writeText(b.dataset.copy).catch(() => {}); b.textContent = "✓"; setTimeout(() => (b.textContent = "Nusxa"), 1200); return; }
+  if (b.dataset.del && !confirm("Link o'chirilsinmi?")) return;
+  try { draw(await api(b.dataset.toggle ? "/bapi/admin/code/toggle" : "/bapi/admin/code/delete", { code: b.dataset.toggle || b.dataset.del })); }
+  catch (err) { alert(err.message); }
+});
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+[Unit]
+Description=RubUP site + bonus server
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/rubup
+EnvironmentFile=/opt/rubup/.env
+ExecStart=/usr/bin/node /opt/rubup/server/server.js
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target
