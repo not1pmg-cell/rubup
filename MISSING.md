@@ -9,21 +9,20 @@ Har bir faylni shu yo'lga (`rub/` ichiga) qo'ying.
 | Fayl | Nimaga ta'sir qiladi |
 |---|---|
 | ~~`games/mines/demo/*`~~ | ✅ Qayta yozildi (Mines ishlaydi) |
+| Demo dvigatellar: `games/arena/demo/*`, `games/blackjack/demo-*.js`, `games/cow/demo/*`, `games/manor/demo/*`, `games/merge/demo/bridge.js`, `games/reys/demo-*.js`, `games/reys/gift-stakes.js`, `games/reys/pc-demo.js`, `games/rocket/demo/rk-demo-engine.js` | Shu o'yinlar demo rejimda ochilmaydi |
 | `games/upgrade/demo/demo-engine.js`, `games/upgrade/demo/up-engine.js`, `games/upgrade/demo/gift-catalog.js`, `games/upgrade/up-pc.js`, `games/upgrade/up-pc.css`, `games/upgrade/msfx/map.json` | Upgrade o'yini (bo'sh ekran) |
 | `games/plinko/demo-transport.js` | Plinko: "Демо не загрузилось" |
-| `assets/game-kit/gift-entry.js`, `assets/game-kit/share-game.js`, `assets/game-kit/currency-icons-stars1002-gram1117.woff2` | Barcha o'yinlar: sovg'a bilan kirish, ulashish, valyuta ikonkasi |
+| `assets/game-kit/gift-entry.js`, `assets/game-kit/share-game.js` | Barcha o'yinlar: sovg'a bilan kirish, ulashish, valyuta ikonkasi |
 | `assets/js/chat.js` | Chat paneli |
-| `assets/js/pages/_ticket-tour.js` + `assets/css/pages/tournaments.css` | Turnirlar sahifasi (ochilmaydi) |
-| `assets/css/pages/case-battle.css`, `battle-redesign.css`, `battle-arena-redesign.css`, `battle-create-redesign.css`, `battle-history-redesign.css`, `battle-king.css` | Keys-batl dizayni |
-| `assets/css/pages/free-case.css`, `raffles.css`, `video.css` | Bepul keys, rozigrish, video sahifalari dizayni |
+| `assets/css/pages/video.css`, `ticket-tour.css` | Video sahifasi, turnir chiptalari dizayni |
 | `assets/js/cases/help.js`, `assets/js/pages/video-demo.js`, `assets/js/previews-runtime.js`, `assets/js/qr.js`, `assets/js/ny/ny-music.js` | Keys yordami, video demo, previewlar, QR kirish, yangi yil musiqasi |
 | `assets/js/pages/assets/vendor/tonconnect-ui1001.min.js` | TON hamyon ulash |
-| `cases-open.json`, `assets/live/nft-prices.json` | Keyslar ro'yxati, NFT narxlari (backend yoki cron yaratadi) |
+| `assets/live/nft-prices.json` | Keyslar ro'yxati, NFT narxlari (backend yoki cron yaratadi) |
 | `assets/img/cases/preload1002/*.bin.gz` (6 ta) | Keys muqovalarini oldindan yuklash |
 
 ## 2. Shriftlar
 
-- `games/shared/fonts/*.woff2` (13 ta: Onest, Unbounded)
+- `games/shared/fonts/*.woff2` (Onest, Unbounded: 3 tasi qo'shildi, qolganlari yo'q)
 - `games/reys/assets/fonts/*.woff2` (23 ta: Fira Sans, Geologica)
 - `games/pulse0906c31-assets/golos-latin-ext.woff2`
 
@@ -31,7 +30,7 @@ Bular bo'lmasa o'yinlarda shrift boshqacha (tizim shrifti) ko'rinadi.
 
 ## 3. Rasmlar
 
-ZIP'da yo'q va o'rniga hech narsa topilmagan rasmlar soni: **339 ta**.
+ZIP'da yo'q va o'rniga hech narsa topilmagan rasmlar soni: **317 ta**.
 To'liq ro'yxat: [`MISSING-IMAGES.txt`](MISSING-IMAGES.txt). Asosiylari:
 
 - `assets/img/case-covers/` va `case-covers/load1001/`: keys muqovalari (kotiki, neon, pokemony, hellouin, ...)

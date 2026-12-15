@@ -36,6 +36,18 @@
     window.RUBUP_API = window.RUBUP_API || "mock";
   </script>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    // Telegram mini app sahifani "#tgWebAppData=...&tgWebAppVersion=..." hash bilan ochadi.
+    // telegram-web-app.js bu parametrlarni yuqorida o'qib bo'ldi; router esa faqat "#/..." yo'llarni
+    // tushunadi, aks holda "Страница не найдена" chiqadi. Shuning uchun hashni bosh sahifaga almashtiramiz.
+    (function () {
+      var h = location.hash;
+      if (h && h.indexOf("#/") !== 0) {
+        try { sessionStorage.setItem("rubup:tgLaunchHash", h); } catch (e) {}
+        history.replaceState(history.state, "", location.pathname + location.search + "#/");
+      }
+    })();
+  </script>
   <script type="module" src="assets/js/app.js"></script>
 </head>
 <body>
