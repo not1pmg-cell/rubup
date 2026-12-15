@@ -14,7 +14,8 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const ROOT = path.resolve(__dirname, "..");
 const SITE = path.join(ROOT, "rub");
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
-const DEV = process.env.DEV === "1"; // без BOT_TOKEN принимать initData без проверки
+const DEV = process.env.DEV === "1";
+const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/+$/, ""); // https://rubup.duckdns.org
 
 if (!ADMIN_PASSWORD) console.warn("[rubup] ADMIN_PASSWORD не задан: админ-панель закрыта.");
 if (!BOT_TOKEN && !DEV) console.warn("[rubup] BOT_TOKEN не задан: бонусы не выдаются (или запустите с DEV=1).");
@@ -78,8 +79,8 @@ function claim(user, start) {
 }
 
 function codeLink(code) {
-  if (!BOT_USERNAME) return `?startapp=b_${code}`;
-  return APP_NAME ? `https://t.me/${BOT_USERNAME}/${APP_NAME}?startapp=b_${code}` : `https://t.me/${BOT_USERNAME}?startapp=b_${code}`;
+  if (!BOT_USERNAME) return `?start=b_${code}`;
+  return APP_NAME ? `https://t.me/${BOT_USERNAME}/${APP_NAME}?startapp=b_${code}` : `https://t.me/${BOT_USERNAME}?start=b_${code}`;
 }
 
 function adminState() {
@@ -180,4 +181,43 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: "server" });
   }
 });
+// ---------- Telegram-бот: /start -> кнопка Mini App ----------
+async function tg(method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+function appUrl(param) {
+  const ok = /^[A-Za-z0-9_-]{1,64}$/.test(param || "");
+  return `${PUBLIC_URL}/rub/${ok ? `?tgWebAppStartParam=${param}` : ""}`;
+}
+async function botLoop() {
+  if (!BOT_TOKEN || !PUBLIC_URL) { console.warn("[bot] BOT_TOKEN yoki PUBLIC_URL yo'q: bot /start ga javob bermaydi."); return; }
+  try {
+    const info = await tg("getWebhookInfo");
+    if (info.result?.url) console.warn(`[bot] eski webhook o'chirildi: ${info.result.url}`);
+    await tg("deleteWebhook", {});
+    await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Играть", web_app: { url: appUrl("") } } });
+    console.log("[bot] ishga tushdi, menyu tugmasi:", appUrl(""));
+  } catch (e) { console.error("[bot] sozlashda xato:", e.message); }
+  let offset = 0;
+  for (;;) {
+    try {
+      const r = await tg("getUpdates", { offset, timeout: 50, allowed_updates: ["message"] });
+      if (!r.ok) { console.error("[bot] getUpdates:", r.description); await new Promise((f) => setTimeout(f, 5000)); continue; }
+      for (const u of r.result) {
+        offset = u.update_id + 1;
+        const m = u.message;
+        if (!m?.text || !m.text.startsWith("/start")) continue;
+        const param = m.text.split(/\s+/)[1] || "";
+        await tg("sendMessage", {
+          chat_id: m.chat.id,
+          text: "Добро пожаловать в RubUP! Нажмите кнопку, чтобы начать игру.",
+          reply_markup: { inline_keyboard: [[{ text: "🎮 Играть", web_app: { url: appUrl(param) } }]] },
+        }).catch(() => {});
+      }
+    } catch (e) { console.error("[bot]", e.message); await new Promise((f) => setTimeout(f, 5000)); }
+  }
+}
+botLoop();
+
 server.listen(PORT, HOST, () => console.log(`[rubup] http://${HOST}:${PORT}/rub/  admin: /admin`));
