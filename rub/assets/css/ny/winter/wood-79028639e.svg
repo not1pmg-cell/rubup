@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800"><defs>
+<linearGradient id="needle" x1="0" x2=".8" y2=".6"><stop stop-color="#327d92"/><stop offset=".42" stop-color="#0e5262"/><stop offset="1" stop-color="#072138"/></linearGradient>
+<linearGradient id="powder" x1=".2" y1="0" x2=".33" y2="1"><stop stop-color="#f8ffff"/><stop offset=".49" stop-color="#a8d7f0"/><stop offset="1" stop-color="#46729c"/></linearGradient>
+<linearGradient id="edge" x2=".1" y2="1"><stop stop-color="#9cc8ea"/><stop offset=".4" stop-color="#52749c"/><stop offset="1" stop-color="#395677" stop-opacity="0"/></linearGradient>
+<radialGradient id="lamp"><stop stop-color="#ffe89e" stop-opacity=".85"/><stop offset=".5" stop-color="#ffab49" stop-opacity=".32"/><stop offset="1" stop-color="#ff884c" stop-opacity="0"/></radialGradient>
+<g id="branch">
+<path fill="#061a31" d="M-50 9Q-19-9 0-51Q14-17 49 9L34 7Q41 13 46 21Q30 19 24 16L26 21Q12 21 3 16L-2 24L-16 17L-23 23L-33 17L-48 18L-40 9Z"/>
+<path fill="url(#needle)" d="M-50 9Q-20-9 0-51Q17-17 49 9Q34 7 28 3L34 13Q18 12 13 7L4 13L-8 9L-17 14L-20 8Q-28 15-38 15L-31 6Z"/>
+<path fill="#183758" d="M-50 4Q-23-15-6-44Q0-60 8-41Q27-13 48 2C47 10 34 8 25 2Q17 5 6-1Q1-2-6 2Q-13 7-24 2Q-46 12-50 4"/>
+<path fill="url(#powder)" d="M-50 1C-44-8-36-9-29-19Q-20-22-9-42Q0-57 8-44Q17-27 21-24C36-17 37-8 47-3Q54 6 39 4Q26 0 22-4Q14 2 4-5C-3-7-10 5-23-1Q-47 10-50 1Z"/>
+<path fill="#e1f3ff" opacity=".8" d="M-48-1Q-32-14-26-21Q-17-26-6-45Q-12-29-24-18Q-37-4-48-1"/>
+</g>
+<g id="pine">
+ <ellipse fill="#183558" opacity=".4" cy="0" rx="50" ry="6"/><path fill="#122636" d="M-4-42H4L5 0H-5Z"/>
+ <use xlink:href="#branch" transform="translate(0 -27) scale(1.05)"/>
+ <use xlink:href="#branch" transform="translate(0 -55) scale(-.91 .93)"/>
+ <use xlink:href="#branch" transform="translate(0 -84) scale(.73 .8)"/>
+ <use xlink:href="#branch" transform="translate(0 -107) scale(-.54 .69)"/>
+ <use xlink:href="#branch" transform="translate(0 -127) scale(.32 .69)"/>
+</g>
+<g id="post">
+ <rect x="-3.3" y="-25" width="6.6" height="27" rx="1" fill="#392f43"/><path d="M-4-23V0" stroke="#a5775a" stroke-width="2"/><path d="M-6-23Q-6-28 0-28T6-23L2-22L0-21L-4-22Z" fill="#d0edff"/>
+</g>
+<g id="strip"><path d="M0-15L136 -17" stroke="#25314a" stroke-width="7"/><path d="M0-19L136-21" stroke="#bce2fd" stroke-width="3"/><use xlink:href="#post"/><use xlink:href="#post" x="34"/><use xlink:href="#post" x="68"/><use xlink:href="#post" x="102"/><use xlink:href="#post" x="136"/></g>
+<g id="lampglass"><circle r="13" fill="url(#lamp)"/><circle r="3" fill="#ffd46a"/><circle r="1.7" fill="#fffdf3"/></g>
+<g id="rope"><path d="M0 -23Q17-4 34-23Q51-4 68-23Q85-4 102-23Q119-4 136-23" stroke="#503c35" stroke-width="1.75" fill="none"/><use xlink:href="#lampglass" x="4" y="-19"/><use xlink:href="#lampglass" x="17" y="-13"/><use xlink:href="#lampglass" x="33" y="-21"/><use xlink:href="#lampglass" x="51" y="-13"/><use xlink:href="#lampglass" x="68" y="-22"/><use xlink:href="#lampglass" x="85" y="-13"/><use xlink:href="#lampglass" x="102" y="-22"/><use xlink:href="#lampglass" x="119" y="-13"/><use xlink:href="#lampglass" x="135" y="-21"/></g>
+</defs>
+<g opacity=".85">
+<use xlink:href="#pine" transform="translate(68 410) scale(.57 .77)"/>
+<use xlink:href="#pine" transform="translate(658 417) scale(-.65 .68)"/>
+<use xlink:href="#pine" transform="translate(715 411) scale(-.75 .83)"/>
+<use xlink:href="#pine" transform="translate(770 412) scale(1 .99)"/>
+</g>
+<path d="M0 400Q62 396 119 422Q169 431 239 413Q282 403 380 421L412 489H0ZM442 417Q542 403 605 417T800 391V490H421Z" fill="url(#edge)" opacity=".75"/>
+<use xlink:href="#pine" transform="translate(9 447) scale(-1.3 1.15)"/>
+<use xlink:href="#pine" transform="translate(70 441) scale(.56 .62)"/>
+<use xlink:href="#pine" transform="translate(248 437) scale(.64 .71)"/>
+<use xlink:href="#pine" transform="translate(794 451) scale(1.32 1.15)"/>
+<use xlink:href="#pine" transform="translate(719 440) scale(.66 .74)"/>
+<use xlink:href="#strip" x="103" y="456"/>
+<use xlink:href="#rope" x="103" y="456"/>
+<ellipse cx="149" cy="406" rx="86" ry="37" fill="url(#lamp)" opacity=".36"/>
+<path d="M0 459Q60 420 150 451C212 459 221 431 282 435C374 420 526 460 661 447Q762 435 800 448V483H0Z" fill="url(#edge)"/>
+<path d="M0 459Q60 420 150 451C212 459 221 431 282 435M627 449Q762 435 800 448" stroke="#deedff" opacity=".6" stroke-width="2" fill="none"/>
+</svg>
