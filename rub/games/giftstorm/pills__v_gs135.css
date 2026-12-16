@@ -1,0 +1,9 @@
+ 
+.gs .gs-amt { display: inline-flex; align-items: center; gap: .28em; max-width: 100%; white-space: nowrap; line-height: 1; vertical-align: baseline; }
+ 
+.gs .gs-amt__n { align-self: baseline; min-width: 0; }
+.gs .gs-amt > .gs-cur { flex: none; display: block; width: .95em; height: .95em; }
+ 
+.gs .gs-buy.is-na .gs-amt > .gs-cur { opacity: .55; filter: grayscale(.6); }
+ 
+.gs.is-fs:not(.bt-on) .gs-plate .gs-cur--stars path { fill: #2A1C02; }

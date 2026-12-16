@@ -1,0 +1,230 @@
+[
+  {
+    "id": "rocket",
+    "name": "Ракетка",
+    "html": "assets/previews/rocket.html",
+    "gif": "assets/previews/gif/rocket.gif",
+    "poster": "assets/previews/poster/rocket.png",
+    "aspect": 0.792,
+    "bg": "#1A1740",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 3400,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 110185,
+    "gifBytes": 816684,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (gamesShowcase .gxrk + catalog0908r4.js)"
+  },
+  {
+    "id": "mines",
+    "name": "Мины",
+    "html": "assets/previews/mines.html",
+    "gif": "assets/previews/gif/mines.gif",
+    "poster": "assets/previews/poster/mines.png",
+    "aspect": 0.792,
+    "bg": "#2A0E18",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 6000,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 117563,
+    "gifBytes": 766434,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (.gxmn, поле из catalog0908r4.js)"
+  },
+  {
+    "id": "jumper",
+    "name": "Прыгун",
+    "html": "assets/previews/jumper.html",
+    "gif": "assets/previews/gif/jumper.gif",
+    "poster": "assets/previews/poster/jumper.png",
+    "aspect": 0.792,
+    "bg": "#F4EFE3",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 3600,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 140676,
+    "gifBytes": 1508774,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (.gxjm)"
+  },
+  {
+    "id": "plinko",
+    "name": "Плинко",
+    "html": "assets/previews/plinko.html",
+    "gif": "assets/previews/gif/plinko.gif",
+    "poster": "assets/previews/poster/plinko.png",
+    "aspect": 0.792,
+    "bg": "#192746",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 4600,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 105979,
+    "gifBytes": 147869,
+    "source": "как в оригинале: SVG из plinko0907f1-launch.js + анимация catalog0908r4.js"
+  },
+  {
+    "id": "reys",
+    "name": "Рейс",
+    "html": "assets/previews/reys/preview.html",
+    "gif": "assets/previews/gif/reys.gif",
+    "poster": "assets/previews/poster/reys.png",
+    "aspect": 0.792,
+    "bg": "#0A335D",
+    "size": [
+      180,
+      228
+    ],
+    "loop": null,
+    "sandbox": "allow-scripts allow-same-origin",
+    "heavy": true,
+    "weight": 6017512,
+    "gifBytes": 2121340,
+    "source": "как в оригинале: настоящая сцена reys0921/preview.html (рендер + записанные полёты)"
+  },
+  {
+    "id": "cow",
+    "name": "Коровка",
+    "html": "assets/previews/cow.html",
+    "gif": "assets/previews/gif/cow.gif",
+    "poster": "assets/previews/poster/cow.png",
+    "aspect": 1.653,
+    "bg": "#22233F",
+    "size": [
+      380,
+      230
+    ],
+    "loop": 6970,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 559423,
+    "gifBytes": 1330301,
+    "source": "как в оригинале: живая дорога catalog0908-road-calm.html (COWFIX0920R2)"
+  },
+  {
+    "id": "merge",
+    "name": "Gift Merge",
+    "html": "assets/previews/merge.html",
+    "gif": "assets/previews/gif/merge.gif",
+    "poster": "assets/previews/poster/merge.png",
+    "aspect": 0.792,
+    "bg": "#151738",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 5050,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 207703,
+    "gifBytes": 719783,
+    "source": "гифка: анимированный webp catalogprev0917/giftmerge-r1 в html-обёртке"
+  },
+  {
+    "id": "scratch",
+    "name": "Скретч",
+    "html": "assets/previews/scratch.html",
+    "gif": "assets/previews/gif/scratch.gif",
+    "poster": "assets/previews/poster/scratch.png",
+    "aspect": 0.792,
+    "bg": "#151A44",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 5200,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 102669,
+    "gifBytes": 490455,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (.gxsc)"
+  },
+  {
+    "id": "upgrade",
+    "name": "Апгрейд",
+    "html": "assets/previews/upgrade.html",
+    "gif": "assets/previews/gif/upgrade.gif",
+    "poster": "assets/previews/poster/upgrade.png",
+    "aspect": 0.792,
+    "bg": "#101B2E",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 11000,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 189223,
+    "gifBytes": 1069732,
+    "source": "как в оригинале: SVG up-preview из catalog0908r4.js"
+  },
+  {
+    "id": "blackjack",
+    "name": "Блэкджек",
+    "html": "assets/previews/blackjack.html",
+    "gif": "assets/previews/gif/blackjack.gif",
+    "poster": "assets/previews/poster/blackjack.png",
+    "aspect": 0.792,
+    "bg": "#151C43",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 3940,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 204522,
+    "gifBytes": 518464,
+    "source": "гифка: анимированный webp catalogprev0917/blackjack-r1 в html-обёртке"
+  },
+  {
+    "id": "arena",
+    "name": "Арена",
+    "html": "assets/previews/arena.html",
+    "gif": "assets/previews/gif/arena.gif",
+    "poster": "assets/previews/poster/arena.png",
+    "aspect": 0.792,
+    "bg": "#0C2440",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 15500,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 171574,
+    "gifBytes": 1476956,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (.gxar + cpFitBall)"
+  },
+  {
+    "id": "roulette",
+    "name": "Рулетка",
+    "html": "assets/previews/roulette.html",
+    "gif": "assets/previews/gif/roulette.gif",
+    "poster": "assets/previews/poster/roulette.png",
+    "aspect": 0.792,
+    "bg": "#2A1F06",
+    "size": [
+      180,
+      228
+    ],
+    "loop": 7200,
+    "sandbox": "allow-scripts",
+    "heavy": false,
+    "weight": 296731,
+    "gifBytes": 2326687,
+    "source": "как в оригинале: SVG/CSS-сцена витрины (.gxgf, лента подарков)"
+  }
+]

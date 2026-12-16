@@ -1,0 +1,5 @@
+ 
+html[data-up-engine="phone"] .up9 .up-go {
+  --up-glow: 0 0 0 transparent;
+}
+@container gk (max-width:479.98px){.u9-mults:has(>.up-gm) .u9-all__w{display:none}}@container gk (max-width:389.98px){.u9-mults:has(>.up-gm){gap:4px}}@supports (overflow:clip){html:not(.up-lock),html:not(.up-lock) body{overflow-x:clip}}
