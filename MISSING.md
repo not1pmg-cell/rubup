@@ -1,49 +1,43 @@
-# RubUP: yetishmayotgan fayllar
+# Missing / unresolved resources (factual)
 
-Sayt `rub/` papkasiga ZIP'dan tiklangan va demo (mock) rejimda ishlaydi.
-Quyidagi fayllar ZIP ichida **yo'q**. Ular asl loyihangizdan kerak.
-Har bir faylni shu yo'lga (`rub/` ichiga) qo'ying.
+Updated during continuation on branch `claude/restore-rubup-site`.
 
-## 1. Eng muhimi: kod (bularsiz ayrim sahifa yoki o'yin ishlamaydi)
+## Confirmed fixed / integrated
+- Added 448 missing files from `web.telegram.org-2026-12-16T19-16-15-792Z.zip` (only files absent in repo; no overwrite of existing files).
+- Added `rub/assets/img/promo/xl/SignetRing.webp` (copied from existing `rub/gifts/png/SignetRing.webp` to satisfy referenced path).
+- Replaced 14 differing visual image assets with versions from the new ZIP (covers/icons/nft/mines ion gem) after content comparison.
+- Added `rub/games/rocket/demo/rk-demo-engine.js` as an **isolated non-financial local demo shim** to remove missing-file 404 / `DemoWallet` runtime crash. This is NOT an original ZIP resource (original not found in provided ZIPs) and must not be treated as production/financial logic.
 
-| Fayl | Nimaga ta'sir qiladi |
-|---|---|
-| ~~`games/mines/demo/*`~~ | ✅ Qayta yozildi (Mines ishlaydi) |
-| `games/upgrade/demo/demo-engine.js`, `games/upgrade/demo/up-engine.js`, `games/upgrade/demo/gift-catalog.js`, `games/upgrade/up-pc.js`, `games/upgrade/up-pc.css`, `games/upgrade/msfx/map.json` | Upgrade o'yini (bo'sh ekran) |
-| `games/plinko/demo-transport.js` | Plinko: "Демо не загрузилось" |
-| `assets/game-kit/gift-entry.js`, `assets/game-kit/share-game.js`, `assets/game-kit/currency-icons-stars1002-gram1117.woff2` | Barcha o'yinlar: sovg'a bilan kirish, ulashish, valyuta ikonkasi |
-| `assets/js/chat.js` | Chat paneli |
-| `assets/js/pages/_ticket-tour.js` + `assets/css/pages/tournaments.css` | Turnirlar sahifasi (ochilmaydi) |
-| `assets/css/pages/case-battle.css`, `battle-redesign.css`, `battle-arena-redesign.css`, `battle-create-redesign.css`, `battle-history-redesign.css`, `battle-king.css` | Keys-batl dizayni |
-| `assets/css/pages/free-case.css`, `raffles.css`, `video.css` | Bepul keys, rozigrish, video sahifalari dizayni |
-| `assets/js/cases/help.js`, `assets/js/pages/video-demo.js`, `assets/js/previews-runtime.js`, `assets/js/qr.js`, `assets/js/ny/ny-music.js` | Keys yordami, video demo, previewlar, QR kirish, yangi yil musiqasi |
-| `assets/js/pages/assets/vendor/tonconnect-ui1001.min.js` | TON hamyon ulash |
-| `cases-open.json`, `assets/live/nft-prices.json` | Keyslar ro'yxati, NFT narxlari (backend yoki cron yaratadi) |
-| `assets/img/cases/preload1002/*.bin.gz` (6 ta) | Keys muqovalarini oldindan yuklash |
+## Still unresolved (original not found in provided ZIPs/repo checked paths)
+- `rub/games/rocket/demo/rk-demo-engine.js` original source (shim exists).
+- `assets/js/data/cases-gen.js`
+- `assets/css/components/auth-modal.css`
+- `assets/css/components/chat-phone.css`
+- `assets/css/pages/gifts.css`
+- `assets/css/pages/login.css`
+- `assets/css/pages/winline.css`
+- `assets/game-kit/gift-panel-look.css`
+- `assets/game-kit/share-card.css`
+- `assets/css/pages/farm-case.css`
+- `assets/img/gift-AstralShard.webp`
+- `assets/img/gift-LootBag.webp`
+- `assets/img/gift-IonGem.webp`
+- `assets/img/promo/cow-rtp-lit@2x.webp`
+- `assets/img/gifts-hd/AstralShard.webp`
+- `assets/img/favicon.svg` (RubUp-specific original not confirmed)
+- `assets/img/pay1001/giftcard1024.svg`
+- `assets/img/hwcase/cover.webp`, `hero.webp`, `scene.webp`, `scene-gifts.webp`
+- `assets/img/case-covers/cs-case-k8-540.webp`
+- `assets/css/tg-wide-4c9cea8505a3.css` original (empty placeholder exists in repo to avoid 404).
 
-## 2. Shriftlar
+## Reviewed but NOT overwritten blindly (ZIP differs from repo; risky/ambiguous)
+The new web.telegram ZIP contains 173 files differing by bytes vs repo; 146 are CRLF/byte-normalization-only differences, 27 differ after normalization. Of those 27, 14 visual images were integrated. Remaining differing non-image/code files were **not blindly overwritten** because they may be older/minified variants or would regress target-branch fixes (examples inspected: `assets/css/ny/ny.css`, `assets/js/ny/ny.js`, `assets/js/pages/_wallet-methods.js`, `assets/game-kit/gift-games.js`, game index head scripts, `assets/live/nft-prices.json`, `assets/img/partners/wingram.svg`). Needs manual per-file visual/functional decision.
 
-- `games/shared/fonts/*.woff2` (13 ta: Onest, Unbounded)
-- `games/reys/assets/fonts/*.woff2` (23 ta: Fira Sans, Geologica)
-- `games/pulse0906c31-assets/golos-latin-ext.woff2`
+## Not integrated / excluded
+- 400 `cdn4.telesco.pe/file/...` entries from previous ZIPs: extracted with short paths; all are Telegram CDN JPG media blobs (not RubUp UI assets). Not copied into repo.
+- `web.telegram.org/*` webapp assets from new ZIP: not RubUp site UI resources.
 
-Bular bo'lmasa o'yinlarda shrift boshqacha (tizim shrifti) ko'rinadi.
-
-## 3. Rasmlar
-
-ZIP'da yo'q va o'rniga hech narsa topilmagan rasmlar soni: **339 ta**.
-To'liq ro'yxat: [`MISSING-IMAGES.txt`](MISSING-IMAGES.txt). Asosiylari:
-
-- `assets/img/case-covers/` va `case-covers/load1001/`: keys muqovalari (kotiki, neon, pokemony, hellouin, ...)
-- `assets/img/earn-icons1002/`: vazifalar ikonkalari
-- `assets/nft/models/` va `models-sm/`: NFT sovg'a modellari
-- `gifts/` va `games/upgrade/gifts/`: AstralShard, CloverPin, EternalRose, HangingStar, PerfumeBottle, PoolFloat, PreciousPeach, TamaGadget
-
-> 100 dan ortiq rasm o'rniga vaqtincha shu rasmning ZIP'dagi boshqa o'lchamli nusxasi qo'yilgan
-> (masalan, `-540` o'rniga `-360`). Asl fayllaringizni qo'ysangiz, ular almashinadi.
-
-## 4. Backend
-
-`/api/*` (login, balans, to'lovlar, o'yin natijalari) ZIP'da umuman yo'q.
-Shuning uchun `rub/index.html` ichida `window.RUBUP_API = "mock"`: sayt demo hisob bilan ishlaydi.
-Haqiqiy server tayyor bo'lsa, uni `"real"` ga o'zgartiring.
+## Testing limitations (still true)
+- No 1:1 proof against original RubUp production/reference screenshots (no reference screenshot pack in ZIPs).
+- Not every screen/modal/animation was revalidated on every required resolution in this continuation session.
+- Rocket demo behavior is shim-based (local visual/runtime unblock only), not original demo engine parity.

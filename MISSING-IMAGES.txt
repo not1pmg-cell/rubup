@@ -1,3 +1,6 @@
+# NOTE (2026 continuation): this file is a legacy list of previously-missing paths; many entries may now exist.
+# Reconcile against actual repo/files before deletion. See MISSING.md for current factual unresolved list.
+
 assets/img/banners1003/case-battle-desktop.avif
 assets/img/case-covers/chernaya-pyatnitsa-360.webp
 assets/img/case-covers/chernaya-pyatnitsa-540.webp
