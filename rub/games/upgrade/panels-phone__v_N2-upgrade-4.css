@@ -1,0 +1,31 @@
+ 
+@media (max-width: 859.98px) {
+  html[data-up-engine="phone"] .up-sheet__panel,
+  html[data-up-engine="phone"] .up-modal__card,
+  html[data-up-engine="phone"] .up-pop {
+    background: var(--s1, #20263D);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-up-engine="phone"] .up-sheet__dim,
+  html[data-up-engine="phone"] .up-modal {
+    background: rgba(11, 13, 24, .65);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+ 
+@media (max-width: 859.98px) {
+  html[data-up-engine="phone"].up-phone-keyboard .up-sheet,
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal {
+    top: var(--up-keyboard-top); bottom: auto; height: var(--up-keyboard-height);
+  }
+  html[data-up-engine="phone"].up-phone-keyboard .up-sheet { padding-top: 8px; }
+  html[data-up-engine="phone"].up-phone-keyboard .up-sheet__panel,
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal__card { max-height: 100%; }
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal { padding: 12px; }
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal__card { display: flex; flex-direction: column; overflow: hidden; }
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal__head { flex: none; }
+  html[data-up-engine="phone"].up-phone-keyboard .up-modal__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+}

@@ -1,0 +1,75 @@
+ 
+@media (max-width: 1023.98px) {
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame,
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side {
+    height: 100dvh; min-height: 0; overflow: hidden;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-stage {
+    flex: 1 1 0; height: auto !important; min-height: 0 !important; max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel {
+    flex: 0 0 220px; height: 220px; min-height: 0; max-height: 220px;
+    padding: 6px 12px 8px; gap: 0;
+  }
+  html body.gm-page .gk.gm-mini-phone.gm-focus.gk--fit-frame .gk-shell--side > .gk-panel {
+    flex: 0 0 auto; height: auto; max-height: 220px;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel > .gk-panel__body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    row-gap: 6px; align-content: start;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel > .gk-panel__body > .gk-pseg {
+    margin-bottom: 0;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel > .gk-panel__foot {
+    flex: none; margin: 6px 0 0 !important; gap: 6px;
+  }
+}
+
+ 
+@media (max-width: 1023.98px) {
+   
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame:not(.gm-focus):not(.gm-haspseg).gm-autohid.gm-autohid .gk-shell--side > .gk-panel {
+    flex: 0 0 auto; height: auto;
+  }
+  html body.gm-page .gk.gm-mini-phone.gk--fit-frame:not(.gm-focus):not(.gm-haspseg).gm-autohid.gm-autohid .gk-shell--side > .gk-panel > .gk-panel__body {
+    flex: 0 0 auto;
+  }
+}
+
+ 
+@media (max-width: 1023.98px) and (hover: none) and (pointer: coarse) {
+  html body.gm-page .gm-mini-phone .gm-rules__card {
+    -webkit-user-select: none; user-select: none;
+  }
+}
+
+ 
+@media (max-width: 1023.98px) {
+  html.merge-phone-keyboard body.gm-page .gk.gm-mini-phone.gk--fit-frame {
+    top: var(--merge-keyboard-top); height: var(--merge-keyboard-height);
+  }
+  html.merge-phone-keyboard body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side {
+    height: 100%;
+  }
+  html.merge-phone-keyboard body.gm-page .gk.gm-mini-phone.gk--fit-frame .gk-shell--side > .gk-panel {
+    flex-basis: min(220px, var(--merge-keyboard-height));
+    max-height: min(220px, var(--merge-keyboard-height)); min-height: 0;
+  }
+}
+
+ 
+@media (max-width: 1023.98px) {
+  html:not(.merge-phone-keyboard) body.gm-page .gk.gm-mini-phone.gk--fit-frame.gk-pkind-gift:not(.gm-focus):not(.gm-gift-live) .gk-shell--side > .gk-panel {
+    flex: 0 0 auto; height: auto; min-height: 220px; max-height: none;
+  }
+  html:not(.merge-phone-keyboard) body.gm-page .gk.gm-mini-phone.gk--fit-frame.gk-pkind-gift:not(.gm-focus):not(.gm-gift-live) .gk-shell--side > .gk-panel > .gk-panel__body {
+    flex: 0 0 auto;
+  }
+   
+  html body.gm-page .gk.gm-mini-phone.gk-pkind-gift .gk-panel__foot [data-gk-cta="main"][data-state="cashout"] { min-width: 0; }
+  html body.gm-page .gk.gm-mini-phone.gk-pkind-gift .gk-panel__foot [data-gk-cta="main"][data-state="cashout"] .gk-cta__label {
+    display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}

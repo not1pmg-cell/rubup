@@ -1,0 +1,1 @@
+(function(n){var o=n.documentElement,t=n.fonts,a;if(!t||!t.load)return;function e(){clearTimeout(a),o.classList.remove("rb-font-wait")}o.classList.add("rb-font-wait"),a=setTimeout(e,600),Promise.all(["400 1em Onest","700 1em Onest","700 1em Unbounded"].map(function(i){return t.load(i,"Ая Aa 0")})).then(e,e)})(document);

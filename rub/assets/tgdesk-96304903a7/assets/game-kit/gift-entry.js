@@ -1,0 +1,1 @@
+window.RUBUP_GAME?.real?location.pathname.includes("/upgrade/")?await import("./gift-upgrade.js?v=h0502463b4b"):await import("./gift-live.js?v=h33feacbd9e"):location.pathname.includes("/upgrade/")?await import("./gift-upgrade.js?v=h0502463b4b"):await import(`../../games/${location.pathname.includes("/mines/")?"mines":"jumper"}/game.js?v=GIFTWIRE1002`);

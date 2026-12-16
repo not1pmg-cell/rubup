@@ -1,21 +1,5 @@
-// Демо-замена гайда по кейсам/батлам (оригинальный модуль отсутствует).
-const TEXT = {
-  case: "Выберите кейс, нажмите «Открыть» и получите случайный предмет. Предмет попадёт в инвентарь.",
-  battle: "Игроки открывают одинаковые кейсы. Побеждает тот, у кого суммарная стоимость предметов выше.",
-};
-export function openGuide(kind, trigger) {
-  const el = document.createElement("div");
-  el.setAttribute("role", "dialog");
-  el.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(6,8,14,.72);display:flex;align-items:center;justify-content:center;padding:16px";
-  el.innerHTML = `<div style="max-width:420px;background:var(--s1,#1a1d2b);border-radius:18px;padding:20px">
-    <h2 style="margin:0 0 10px;font-size:18px">Как это работает</h2>
-    <p style="margin:0 0 16px;opacity:.8;line-height:1.45"></p>
-    <button type="button" style="width:100%;padding:12px;border:0;border-radius:12px;background:var(--accent,#6d5cff);color:#fff;font:inherit;cursor:pointer">Понятно</button>
-  </div>`;
-  el.querySelector("p").textContent = TEXT[kind] || TEXT.case;
-  const close = () => { el.remove(); trigger?.focus?.(); };
-  el.addEventListener("click", (e) => { if (e.target === el || e.target.closest("button")) close(); });
-  document.body.append(el);
-  el.querySelector("button").focus();
-  return { close };
-}
+var f=Object.defineProperty;var a=(s,o)=>f(s,"name",{value:o,configurable:!0});import{html as p}from"../ui.js";import{ensureCss as g,openDlg as y,dlgHead as m}from"./view.js";const v=a(s=>new URL(`./help-art/${s}.webp`,import.meta.url).href,"image"),_={case:{title:"Как открыть кейс",steps:[["case-open","Выберите количество","Укажите от одного до пяти кейсов. Общая стоимость показана на кнопке «Открыть за». Молния включает быстрый режим, динамик управляет звуком.","Страница кейса: количество открытий, стоимость, быстрый режим и звук."],["case-prizes","Посмотрите подарки и шансы","В разделе «Что может выпасть» нажмите на подарок: откроются его стоимость и шанс выпадения. Кнопка со щитом рядом с открытием ведет к проверке честности.","Подарки кейса с названиями, ценами и полосками редкости."],["case-result","Решите, что делать с подарком","После открытия подарок находится в инвентаре. В окне результата можно продать его или перейти в апгрейд. «Крутить еще» запускает новое платное открытие по цене на кнопке.","Окно результата с подарком и действиями: улучшить, продать, крутить еще."]]},battle:{title:"Как играть в батл",steps:[["battle-list-b1111","Выберите батл","Сравните кейсы, режим и свободные места. Кнопка «Играть за» показывает стоимость входа. «Создать батл» открывает сборку своего батла.","Карточка батла: кейсы, режим, игроки и кнопка входа со стоимостью."],["battle-create-b1111","Соберите свой набор","Выберите режим и игроков, затем добавьте кейсы и задайте их количество. Особые правила можно не трогать. Итоговая стоимость показана на кнопке «Продолжить».","Создание батла: режим, игроки, выбранные кейсы и кнопка «Продолжить» с суммой."],["battle-room-b1111","Займите место","В комнате видны кейсы, стоимость входа и участники. Стоимость входа показана на общей кнопке. Можно также нажать плюс у свободного места. Создатель может добавить ботов.","Комната ожидания: места игроков, общая кнопка входа и приглашение друга."],["battle-result-b1111","Посмотрите итог","В финале показаны результат и ваша доля. Правила и проверка честности находятся в меню «…» рядом со звуком. «Пересоздать» сразу создает новый платный батл.","Финал батла: победитель, сумма, предметы и кнопки «Создать такой же» и «Пересоздать»."]]}};let i=!1,n=null;export async function openGuide(s,o){const l=_[s];if(!l||i)return;if(n?.el.open){n.el.querySelector("[data-dlg-close]")?.focus();return}const d=location.hash;i=!0;try{if(await g("./help.css"),location.hash!==d||o&&!o.isConnected)return;let e=0;const t=y({cls:`cs-help${s==="battle"?" cs-help--battle":""}`,label:l.title,initial:["[data-dlg-close]"],onClose:a(()=>{n===t&&(n=null)},"onClose"),content:p`${m(l.title)}
+        <div class="cs-help__body" data-help-body></div>
+        <div class="cs-help__foot"><button type="button" class="btn btn--secondary" data-help-prev>Назад</button>
+          <span class="cs-help__count" data-help-count role="status" aria-live="polite"></span>
+          <button type="button" class="btn btn--primary" data-help-next>Далее</button></div>`});n=t;const r=a(()=>{const[c,u,h,b]=l.steps[e];t.el.querySelector("[data-help-body]").innerHTML=String(p`<figure class="cs-help__figure"><img src="${v(c)}" alt="${b}" decoding="async"></figure><div class="cs-help__copy"><h3>${u}</h3><p>${h}</p></div>`),t.el.querySelector("[data-help-count]").textContent=`${e+1} из ${l.steps.length}`,t.el.querySelector("[data-help-prev]").disabled=e===0,t.el.querySelector("[data-help-next]").textContent=e===l.steps.length-1?"Понятно":"Далее"},"paint");t.el.addEventListener("click",c=>{c.target.closest("[data-help-prev]")&&e>0&&(e--,r()),c.target.closest("[data-help-next]")&&(e===l.steps.length-1?t.close():(e++,r()))}),r()}finally{i=!1}}a(openGuide,"openGuide");
