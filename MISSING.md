@@ -1,15 +1,32 @@
 # Missing / unresolved resources (factual)
 
-Updated during continuation on branch `claude/restore-rubup-site`.
+Updated during continuation on branch `claude/restore-rubup-site` (post-audit fix pass).
 
-## Confirmed fixed / integrated
-- Added 448 missing files from `web.telegram.org-2026-12-16T19-16-15-792Z.zip` (only files absent in repo; no overwrite of existing files).
-- Added `rub/assets/img/promo/xl/SignetRing.webp` (copied from existing `rub/gifts/png/SignetRing.webp` to satisfy referenced path).
-- Replaced 14 differing visual image assets with versions from the new ZIP (covers/icons/nft/mines ion gem) after content comparison.
-- Added `rub/games/rocket/demo/rk-demo-engine.js` as an **isolated non-financial local demo shim** to remove missing-file 404 / `DemoWallet` runtime crash. This is NOT an original ZIP resource (original not found in provided ZIPs) and must not be treated as production/financial logic.
+## Confirmed fixed / integrated in this pass
+- Restored missing page CSS from original sources (no approximations):
+  - `rub/assets/css/pages/free-case.css`, `rub/assets/css/pages/case-battle.css` from `C:\Users\Flex 5\Documents\SourcesZIP-1797353575382.zip`.
+  - `rub/assets/css/pages/battle-redesign.css`, `battle-create-redesign.css`, `battle-history-redesign.css`, `battle-arena-redesign.css`, `battle-king.css` from Git history commit `98b8b24ea02896ec8cf40a15d85f0ad54313fc2e`.
+- Added isolated non-financial local demo shims (NOT original ZIP/game-engine sources; only to unblock visual/runtime loading without touching real financial/auth logic):
+  - `rub/games/cow/demo/rubup-demo-wallet.js`, `rub/games/cow/demo/giftroad-demo.js`
+  - `rub/games/upgrade/demo/gift-catalog.js`, `rub/games/upgrade/demo/demo-engine.js`, `rub/games/upgrade/demo/up-engine.js`
+  - `rub/games/manor/demo/wallet.js`, `rub/games/manor/demo/manor-gifts.js`, `rub/games/manor/demo/manor-demo.js`
+  - `rub/games/blackjack/demo-wallet.js`, `rub/games/blackjack/demo-server.js`
+  - `rub/games/reys/demo-embed.js`, `rub/games/reys/gift-stakes.js`, `rub/games/reys/demo-transport.js`, `rub/games/reys/pc-demo.js`
+  - `rub/games/plinko/demo-transport.js`
+  - `rub/games/merge/demo/bridge.js`
+  - `rub/games/arena/demo/wallet.js`, `rub/games/arena/demo/jp-engine.js`, `rub/games/arena/demo/transport.js`
+- Restored original/existing repo gift images into missing expected paths:
+  - `rub/games/upgrade/gifts/png/MythMask.webp` restored from Git history commit `98b8b24ea02896ec8cf40a15d85f0ad54313fc2e` (original bytes from repo history).
+  - `rub/games/upgrade/gifts/png/WitchHat.webp` copied from existing repo asset `rub/games/giftstorm/img/WitchHat.webp` (original repo asset; path alias for missing expected name).
 
 ## Still unresolved (original not found in provided ZIPs/repo checked paths)
-- `rub/games/rocket/demo/rk-demo-engine.js` original source (shim exists).
+- `rub/games/rocket/demo/rk-demo-engine.js` original source (isolated demo shim exists).
+- Original demo engines/deps (shims exist, originals not found): `cow/demo/rubup-demo-wallet.js`, `cow/demo/giftroad-demo.js`, `upgrade/demo/gift-catalog.js`, `upgrade/demo/demo-engine.js`, `upgrade/demo/up-engine.js`, `manor/demo/wallet.js`, `manor/demo/manor-gifts.js`, `manor/demo/manor-demo.js`, `blackjack/demo-wallet.js`, `blackjack/demo-server.js`, `reys/demo-embed.js`, `reys/gift-stakes.js`, `reys/demo-transport.js`, `reys/pc-demo.js`, `plinko/demo-transport.js`, `merge/demo/bridge.js`, `arena/demo/wallet.js`, `arena/demo/jp-engine.js`, `arena/demo/transport.js`.
+- `rub/games/upgrade/gifts/png/HappyBrownie.webp` (requested by merge/gift data; original file not found in permitted ZIPs or Git history).
+- `rub/games/upgrade/gifts/png/PartySparkler.webp` (requested by merge/gift data; original file not found in permitted ZIPs or Git history).
+- `rub/games/upgrade/gifts/png/HangingStar.webp` (requested by merge/gift data; original file not found in permitted ZIPs or Git history).
+- `rub/assets/img/cases/preload1002/covers-first-360-avif-85180b7dc9fc.bin.gz`, `covers-next-360-avif-c70637421801.bin.gz`, `covers-rest-360-avif-4d375ad8f73b.bin.gz`.
+- `rub/assets/nft/models-sm/BerryBox/sweetkiss.webp`.
 - `assets/js/data/cases-gen.js`
 - `assets/css/components/auth-modal.css`
 - `assets/css/components/chat-phone.css`
@@ -24,20 +41,26 @@ Updated during continuation on branch `claude/restore-rubup-site`.
 - `assets/img/gift-IonGem.webp`
 - `assets/img/promo/cow-rtp-lit@2x.webp`
 - `assets/img/gifts-hd/AstralShard.webp`
-- `assets/img/favicon.svg` (RubUp-specific original not confirmed)
+- `assets/img/favicon.svg` (RubUp-specific original not confirmed; `web.telegram.org` favicon intentionally not used).
 - `assets/img/pay1001/giftcard1024.svg`
 - `assets/img/hwcase/cover.webp`, `hero.webp`, `scene.webp`, `scene-gifts.webp`
 - `assets/img/case-covers/cs-case-k8-540.webp`
 - `assets/css/tg-wide-4c9cea8505a3.css` original (empty placeholder exists in repo to avoid 404).
+- `rub/games/upgrade/up-pc.css`, `rub/games/upgrade/up-pc.js` originals not found in provided ZIPs/repo history. `rub/games/upgrade/boot.js` selects `up-pc` on desktop; added local compatibility copies from existing `up.css`/`up.js` (same repo originals) to prevent desktop 404. Not original separate PC assets.
 
-## Reviewed but NOT overwritten blindly (ZIP differs from repo; risky/ambiguous)
-The new web.telegram ZIP contains 173 files differing by bytes vs repo; 146 are CRLF/byte-normalization-only differences, 27 differ after normalization. Of those 27, 14 visual images were integrated. Remaining differing non-image/code files were **not blindly overwritten** because they may be older/minified variants or would regress target-branch fixes (examples inspected: `assets/css/ny/ny.css`, `assets/js/ny/ny.js`, `assets/js/pages/_wallet-methods.js`, `assets/game-kit/gift-games.js`, game index head scripts, `assets/live/nft-prices.json`, `assets/img/partners/wingram.svg`). Needs manual per-file visual/functional decision.
+## Reviewed but NOT overwritten blindly
+- Remaining 13 non-image ZIP-different files from the prior comparison remain unmerged (manual per-file review needed; blind overwrite risks regression). Examples: `assets/css/ny/ny.css`, `assets/js/ny/ny.js`, `assets/js/pages/_wallet-methods.js`, `assets/game-kit/gift-games.js`, game index head scripts, `assets/live/nft-prices.json`, `assets/img/partners/wingram.svg`.
 
 ## Not integrated / excluded
-- 400 `cdn4.telesco.pe/file/...` entries from previous ZIPs: extracted with short paths; all are Telegram CDN JPG media blobs (not RubUp UI assets). Not copied into repo.
-- `web.telegram.org/*` webapp assets from new ZIP: not RubUp site UI resources.
+- 400 `cdn4.telesco.pe/file/...` Telegram CDN JPG media blobs (not RubUp UI assets).
+- `web.telegram.org/*` webapp assets (not RubUp site UI resources).
+- `web.telegram.org/a/favicon.svg` not used as RubUp favicon (not confirmed RubUp brand/original).
 
-## Testing limitations (still true)
-- No 1:1 proof against original RubUp production/reference screenshots (no reference screenshot pack in ZIPs).
-- Not every screen/modal/animation was revalidated on every required resolution in this continuation session.
-- Rocket demo behavior is shim-based (local visual/runtime unblock only), not original demo engine parity.
+## Testing limitations / evidence notes
+- No 1:1 proof against original RubUp production/reference screenshots (no reference screenshot pack in provided sources).
+- Baseline before this pass: `screens_audit2/report.json` (smoke 28, matrix 336, overflow_x>2: 0, JS error checks: 26, missing-request checks: 37).
+- After-fix rerun completed: `screens_after/report_after.json` (smoke 28, matrix 336, overflow_x>2: 0, JS error checks: 0, missing-request checks: 12) + real screenshots in `screens_after/*.png`.
+- The 12 remaining missing-request checks are intermittent/non-deterministic on routes whose assets exist locally (verified by direct HTTP 200 / targeted recheck): `/rub/assets/img/promo1113/giveaway-400-8fee3b33af7f.avif`, `/rub/assets/img/icons0930/friends-128.webp`, `/rub/assets/js/cases/server-cases.js`, `/rub/assets/css/pages/cases.css`, `/rub/assets/js/data/tasks-mock.js`, `/rub/assets/js/ny/advent-classic-1203-r2/classic.css` and other existing page JS/CSS deps. Targeted recheck of those routes/viewports returned 0 JS errors / 0 missing requests.
+- Merge still logs 7 requestfailed image requests in browser (`SpicedWine/HappyBrownie/WitchHat/MythMask/PartySparkler/HangingStar/UFCStrike` under `rub/games/upgrade/gifts/png/`). Direct HTTP check: `SpicedWine/WitchHat/UFCStrike/MythMask` = 200 (exist); `HappyBrownie/PartySparkler/HangingStar` = 404 (originals not found). The 200s appear as cancelled/aborted in the game runtime; requires deeper merge runtime/path investigation without replacing originals.
+- Case-battle missing cover/model requests observed in matrix: `hellouin-360.webp`, `kalmar-360.webp`, `dinozavry-360.webp`, `banany-360.webp`, `f-lyagushka-360.webp`, `models-sm/ElectricSkull/voidtotem.webp`, `models-sm/FinePen/snakebound.webp` (sm exists), `models/FinePen/snakebound.webp`, `models/ArtisanBrick/moltencore.webp`. Originals not found in permitted ZIPs/git history.
+- Demo shims are isolated visual/non-financial runtime unblocks only; not original demo engine parity and not production logic.

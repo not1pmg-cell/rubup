@@ -1,0 +1,1 @@
+(function(){ window.RubupPlinkoDemoTransport = window.RubupPlinkoDemoTransport || {create:function(){return {}}}; })();

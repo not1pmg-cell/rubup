@@ -1,0 +1,1 @@
+(function(){ window.RubupArenaJpDemo = window.RubupArenaJpDemo || {create:function(){return {}}}; })();

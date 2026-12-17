@@ -1,0 +1,1 @@
+(function(){ window.RubupGiftStakes = window.RubupGiftStakes || {mount:function(){}}; })();

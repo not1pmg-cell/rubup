@@ -1,0 +1,1 @@
+(function(){ window.RubupReysDemoEmbed = window.RubupReysDemoEmbed || {}; })();
