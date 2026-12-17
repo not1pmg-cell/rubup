@@ -64,3 +64,12 @@ Updated during continuation on branch `claude/restore-rubup-site` (post-audit fi
 - Merge still logs 7 requestfailed image requests in browser (`SpicedWine/HappyBrownie/WitchHat/MythMask/PartySparkler/HangingStar/UFCStrike` under `rub/games/upgrade/gifts/png/`). Direct HTTP check: `SpicedWine/WitchHat/UFCStrike/MythMask` = 200 (exist); `HappyBrownie/PartySparkler/HangingStar` = 404 (originals not found). The 200s appear as cancelled/aborted in the game runtime; requires deeper merge runtime/path investigation without replacing originals.
 - Case-battle missing cover/model requests observed in matrix: `hellouin-360.webp`, `kalmar-360.webp`, `dinozavry-360.webp`, `banany-360.webp`, `f-lyagushka-360.webp`, `models-sm/ElectricSkull/voidtotem.webp`, `models-sm/FinePen/snakebound.webp` (sm exists), `models/FinePen/snakebound.webp`, `models/ArtisanBrick/moltencore.webp`. Originals not found in permitted ZIPs/git history.
 - Demo shims are isolated visual/non-financial runtime unblocks only; not original demo engine parity and not production logic.
+
+## Pass 2 (ZIP diff vs repo, 2026-12-17)
+- Added 47 files observed in the new ZIP but absent from repo: 34 `assets/cs/img/*-256.webp`, 4 cs-studio case covers, 7 `nft/models-sm` previews, `games/manor/art/rooms.json`, `games/upgrade/gifts/png/ValentineBox.webp`.
+- Refreshed `assets/live/nft-prices.json` (newer snapshot).
+- Restored from git history: `css/pages/battle-case-contents.css`, `css/pages/tournaments-soon.css`.
+- Generated `icons0930/earnings-128.webp` and `nav0930/earnings-128.webp` by downscaling the supplied `earnings-512.webp`.
+- Kept repo `games/shared/mode.js` (forces demo/mock mode); the ZIP copy differs only in that mode default.
+- Skipped timestamped API-response captures (`cases-open__t_*.json`, `live/cases-closed__t_*.json`).
+- Still 404 (not in any archive or git history; no substitutes invented): `css/pages/login.css`, `css/components/auth-modal.css`, `css/pages/video.css`, `js/pages/video-demo.js`, `img/nav-color0928/games-*-128.webp`, `img/earn-icons1002/*-128.webp`, many `nft/models(-sm)/<Gift>/<Model>.webp`, `img/case-covers/load1001/*`, `img/modes092[89]/*` avif, `cases/preload1002/*.bin.gz`, `img/ny/k/advent-town.webp`, several `games/upgrade/gifts/{png,hd}` + `gifts/{png,md}` (HangingStar, PoolFloat, TamaGadget, PreciousPeach), `img/gift-*.webp`. `/api/*` endpoints (online, ny, ticket-tour) return 404 by design in demo.
