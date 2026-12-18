@@ -130,6 +130,9 @@
           }
         }
       }
+      this.profilePhoto=view.avatar||parent.trainingPhoto||"";
+      const mine=r.bets.get(this.userId);
+      if(mine)mine.avatar=this.profilePhoto;
       for(const id of r.order)if(id!==this.userId)r.bets.delete(id);
       r.order=r.order.filter(id=>id===this.userId);
       for(const other of view.others){
@@ -266,7 +269,7 @@
       err.code='INSUFFICIENT_FUNDS';
       throw err;
     }
-    var bet={bet_id:'b'+Math.random().toString(36).slice(2), user_id:uid, name:name, amount:amount, auto:auto, cashed:null, payout:0};
+    var bet={avatar:this.profilePhoto||'',bet_id:'b'+Math.random().toString(36).slice(2), user_id:uid, name:name, amount:amount, auto:auto, cashed:null, payout:0};
     bet.stake=amount;
     r.bets.set(uid, bet);this.version++;this.broadcast("play",amount);
     if(window.parent!==window)window.parent.postMessage({type:"training:round"},location.origin);

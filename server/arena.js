@@ -2,7 +2,7 @@
 // Shared practice room. No deposits, user balance access or transferable prizes.
 const {randomInt,randomBytes}=require("node:crypto");
 const {photo}=require("./avatar");
-const {roomActivity}=require("./training");
+const {roomActivity,result}=require("./training");
 const geometry={width:1000,height:560,puck_r:22};
 const palette=["#43deb0","#88aaff","#e964a4","#ffd166","#34bfea","#b984f9","#ffa758","#cbeb64"];
 let room,version=0;
@@ -45,10 +45,12 @@ function rotate(now){
    if(!room.cancelled){
      room.winner_slot=winningSlot;
      room.payout=room.pot;
+     result(room.players[winningSlot].id,"arena",room.id,room.pot,room.ends);
      recordWin(room.players[winningSlot].id,room.id,room.ends);
    }
    winningSlot=null;
    room.players.forEach((x,i)=>{
+     if(room.cancelled)result(x.id,"arena",room.id,0,now);
      const amount=room.cancelled?x.amount:i===room.winner_slot?room.pot:0;
      if(amount)pending.set(x.id,{id:room.id,amount,until:now+3600000});
    });

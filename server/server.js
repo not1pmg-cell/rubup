@@ -155,7 +155,7 @@ function serveFile(req, res, file) {
   });
 }
 
-const {allowPhoto,avatar}=require("./avatar");
+const {allowPhoto,avatar,photo}=require("./avatar");
 const { presence } = require("./training.js");
 const { rocket } = require("./rocket.js");
 const { arena, onWinner } = require("./arena.js");
@@ -174,10 +174,10 @@ function standings(user){
     .sort((a,b)=>b.contest.wins-a.contest.wins||a.contest.round-b.contest.round);
   const pos=players.findIndex(u=>String(user.id)===u.id);
   return {ends:(day+1)*86400000-5*3600000,total:players.length,rank:pos+1,wins:pos>=0?players[pos].contest.wins:0,
-    rows:players.slice(0,50).map((u,i)=>({rank:i+1,wins:u.contest.wins,me:String(user.id)===u.id,
+    rows:players.slice(0,50).map((u,i)=>({rank:i+1,avatar:photo(u,false),wins:u.contest.wins,me:String(user.id)===u.id,
       name:(Array.from(String(u.name||"").replace(/[^\p{L}\p{N}]/gu,""))[0]||"•")+"•••"}))};
 }
-const { market, missingImage, preview } = require("./market.js");
+const { market, missingImage, preview, resolveArt } = require("./market.js");
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
@@ -186,7 +186,7 @@ const server = http.createServer(async (req, res) => {
     if(req.method==="GET"&&/^\/bapi\/avatar\/[a-f0-9]{36}$/.test(p)){
       const pic=await avatar(p.slice("/bapi/avatar/".length),tg,BOT_TOKEN);
       if(!pic)return send(res,404,"","text/plain");
-      res.writeHead(200,{"Content-Type":pic.type,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
+      res.writeHead(200,{"Content-Type":pic.type,"Cache-Control":pic.initial?"private, max-age=20":"private, max-age=300","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
       return res.end(pic.data);
     }
     if (["/bapi/access","/bapi/tournament","/bapi/training-deposit","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
@@ -198,7 +198,11 @@ const server = http.createServer(async (req, res) => {
       if(p==="/bapi/access" && body.accept===true && !u.acceptedAt) {u.acceptedAt=Date.now();save()}
       const gate=await access(db,user,tg,p==="/bapi/access"&&body.refresh===true);
       if(gate)return send(res,403,gate);
-      if(p==="/bapi/access"&&body.accept===true&&body.photos===true)allowPhoto(user);
+      if(p==="/bapi/access"&&body.accept===true&&body.photos===true&&!u.photoNotice){
+        u.photoNotice=true;save();
+      }
+      // Reattach on the next signed poll after a server restart. No photo links are persisted.
+      if(u.photoNotice)allowPhoto(user);
       if(p==="/bapi/tournament")return send(res,200,standings(user));
       if(p==="/bapi/training-deposit"){
         if(body.action==="request"){
@@ -213,7 +217,7 @@ const server = http.createServer(async (req, res) => {
         return send(res,200,{rates:practiceRates,request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
       }
       if(p==="/bapi/referrals")return send(res,200,{link:!db.settings.refs_off&&BOT_USERNAME&&u.opened?"https://t.me/"+BOT_USERNAME+"?start="+u.id:null,bonus:db.settings.ref_ton,count:Object.values(db.users).filter(x=>x.ref_by===u.id).length});
-      if(p==="/bapi/access") return send(res,200,{ok:true});
+      if(p==="/bapi/access") return send(res,200,{ok:true,avatar:photo(user)});
       if(p==="/bapi/presence")return send(res,200,presence(user,body));
       if(p==="/bapi/rocket")return send(res,200,rocket(user,body));
       if(p==="/bapi/arena")return send(res,200,arena(user,body));
@@ -230,26 +234,26 @@ const server = http.createServer(async (req, res) => {
       // Resolve the directory index before checking containment, including /rub/ itself.
       const file = path.join(SITE, p.slice(5), p.endsWith("/") ? "index.html" : "");
       if (!file.startsWith(SITE+path.sep)) return send(res, 403, "Forbidden", "text/plain");
-      if (p.startsWith("/rub/assets/nft/models") && !fs.existsSync(file)) {
-        const location = await missingImage(p.slice(5));
-        if (location) {
-          const png=await preview(location)||location.endsWith("size=512")&&await preview(location.replace("size=512","size=256"));
-          if(png){
-            res.writeHead(200,{"content-type":"image/png","content-length":png.length,"cache-control":"public,max-age=86400"});
-            return res.end(req.method==="HEAD"?undefined:png);
+      if(/\b(?:nft|gifts)\//.test(p)&&!fs.existsSync(file)){
+        const art=await resolveArt(p.slice(5));
+        if(art){
+          const exact=path.join(SITE,art);
+          if(fs.existsSync(exact))return serveFile(req,res,exact);
+          const location=await missingImage(art);
+          if(location?.startsWith("/rub/"))return serveFile(req,res,path.join(SITE,location.slice(5)));
+          if(location){
+            const png=await preview(location);
+            if(png){
+              res.writeHead(200,{"content-type":"image/png","content-length":png.length,"cache-control":"public,max-age=86400"});
+              return res.end(req.method==="HEAD"?undefined:png);
+            }
+            const sample=require("./market").collectionPreview(art);
+            if(sample){
+              res.writeHead(200,{"content-type":"image/svg+xml","content-length":sample.length,"cache-control":"private,max-age=15","X-Rubup-Preview":"collection"});
+              return res.end(req.method==="HEAD"?undefined:sample);
+            }
           }
-
-          const sample=require("./market").collectionPreview(p.slice(5));
-          if(sample){
-            res.writeHead(200,{"content-type":"image/svg+xml","content-length":sample.length,"cache-control":"private,max-age=180","X-Rubup-Preview":"collection"});
-            return res.end(req.method==="HEAD"?undefined:sample);
-          }
-          res.writeHead(302,{location,"cache-control":"public, max-age=3600","referrer-policy":"no-referrer"});
-          return res.end();
         }
-      }
-      if(/^\/rub\/assets\/nft\/standard\/md\/Tg\w+\.webp$/.test(p)&&!fs.existsSync(file)){
-        return serveFile(req,res,file.replace("/standard/md/","/standard/sm/"));
       }
       return serveFile(req, res, file);
     }

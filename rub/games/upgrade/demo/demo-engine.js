@@ -148,7 +148,7 @@
           write(before);save(rows);
           throw error;
         }
-        parent.postMessage({type:"training:round"},location.origin);
+        parent.postMessage({type:"training:round",gift:win?target:null},location.origin);
         return {round};
       }
     });

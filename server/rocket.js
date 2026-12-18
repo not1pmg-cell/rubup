@@ -2,7 +2,7 @@
 const {randomBytes,randomInt}=require("node:crypto");
 // Shared visual clock and practice plays. No server credits or payment operations.
 const {photo}=require("./avatar");
-const {roomActivity}=require("./training");
+const {roomActivity,result}=require("./training");
 let current;
 function rocket(user,body,now=Date.now()){
  if(!current||now>=current.end){
@@ -19,14 +19,17 @@ function rocket(user,body,now=Date.now()){
      accepted=true;
      players.set(actor,{avatar:photo(user),user_id:randomBytes(8).toString("hex"),name:name+"•••",amount:body.amount,cashed:null,payout:0});
    }
-   if(body.action==="cancel"&&now<launch)players.delete(actor);
+   if(body.action==="cancel"&&now<launch&&players.delete(actor))result(actor,"rocket",id,0,now);
    const own=players.get(actor);
    if(body.action==="stop"&&own&&!own.cashed&&now>=launch&&now<boom){
      own.cashed=Math.floor(100*Math.exp(.15*(now-launch)/1000));
      own.payout=Math.round(own.amount*own.cashed)/100;
+     result(actor,"rocket",id,own.payout,now);
    }
  }
  roomActivity(user,"rocket",id,players.has(actor),accepted,end,now);
- return {id,launch,boom,end,crash,now,others:[...players].filter(([uid])=>uid!==actor).map(([,p])=>({...p}))};
+ const avatar=photo(user);
+ if(players.has(actor))players.get(actor).avatar=avatar;
+ return {id,launch,boom,end,crash,now,avatar,others:[...players].filter(([uid])=>uid!==actor).map(([,p])=>({...p}))};
 }
 module.exports={rocket};

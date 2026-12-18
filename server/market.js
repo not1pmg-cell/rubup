@@ -4,21 +4,64 @@ const path = require("node:path");
 const site = path.join(__dirname,"..","rub");
 const snapshot = JSON.parse(fs.readFileSync(path.join(site,"assets/live/nft-prices.json"),"utf8"));
 const slug = s => String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const lookup = new Map();
-const ready = import("data:text/javascript;base64,"+fs.readFileSync(path.join(site,"assets/js/data/nft-models.js")).toString("base64"))
-  .then(({NFT_ALL_COLLECTIONS:collections})=>{
-    for (const c of collections) for (const m of c.models) lookup.set(c.key+"/"+m.slug, [c.name,m.name]);
-  }).catch(()=>console.warn("[nft] model index unavailable"));
+const lookup=new Map(),keys=new Map(),covers=new Map();
+const ready=import("data:text/javascript;base64,"+fs.readFileSync(path.join(site,"assets/js/data/nft-models.js")).toString("base64"))
+ .then(({NFT_ALL_COLLECTIONS:collections})=>{
+   for(const c of collections){
+     const id=slug(c.key);
+     keys.set(id,c.key);keys.set(slug(c.name),c.key);
+     for(const m of c.models){
+       lookup.set(c.key+"/"+m.slug,[c.name,m.name]);
+       keys.set(c.key+"/"+slug(m.slug),m.slug);
+       const preview="assets/nft/models-sm/"+c.key+"/"+m.slug+".webp";
+       if(!covers.has(c.key)&&fs.existsSync(path.join(site,preview)))covers.set(c.key,preview);
+     }
+     if(!covers.has(c.key)&&c.models.length)covers.set(c.key,"assets/nft/models-sm/"+c.key+"/"+c.models[0].slug+".webp");
+   }
+ }).catch(()=>console.warn("[nft] model index unavailable"));
 
-async function missingImage(file) {
-  const match = /^assets\/nft\/(models(?:-sm)?)\/([a-z0-9]+\/[a-z0-9]+)\.webp$/i.exec(file);
-  if (!match) return null;
-  await ready;
-  const model = lookup.get(match[2]);
-  if (!model) return null;
-  const other = "assets/nft/"+(match[1]==="models"?"models-sm":"models")+"/"+match[2]+".webp";
-  if (fs.existsSync(path.join(site,other))) return "/rub/"+other;
-  return "https://api.changes.tg/model/"+model.map(encodeURIComponent).join("/")+".png?size="+(match[1]==="models"?512:256);
+// Only return catalog paths, never use arbitrary request strings as remote URLs.
+function giftArt(key){
+ if(typeof key!=="string"||key.length>100)return;
+ if(/^Tg[A-Za-z]+$/.test(key)){
+   const file="assets/nft/standard/sm/"+key+".webp";
+   if(fs.existsSync(path.join(site,file)))return file;
+ }
+ const parts=key.split("/");
+ const collection=keys.get(slug(parts[0]));
+ if(!collection)return;
+ if(parts.length===1)return covers.get(collection);
+ const model=keys.get(collection+"/"+slug(parts[1]));
+ if(parts.length===2&&model)return "assets/nft/models-sm/"+collection+"/"+model+".webp";
+}
+async function resolveArt(file){
+ await ready;
+ // Cover aliases from case carousels, game iframes and old inventory records.
+ let m=/^(?:games\/[a-z0-9-]+\/)?gifts\/(?:png|md|hd|sm)\/([a-z0-9]+)\.(?:avif|webp|png)$/i.exec(file);
+ if(m){
+   const key=m[1];
+   for(const root of ["games/upgrade/gifts/png","games/upgrade/gifts/md","games/merge/gifts/hd","gifts/png"]){
+     const alt=root+"/"+key+".webp";
+     if(fs.existsSync(path.join(site,alt)))return alt;
+   }
+   return giftArt(key);
+ }
+ m=/^assets\/nft\/standard\/(?:md|sm|hd)\/(?:load1001(?:-384)?\/)?(Tg[a-zA-Z]+)\.(?:webp|png|avif)$/.exec(file);
+ if(m)return giftArt(m[1]);
+ m=/^assets\/nft\/(models(?:-sm)?)\/(?:load1001(?:-384)?\/)?([\w-]+\/[\w-]+)\.(?:avif|png|webp)$/i.exec(file);
+ if(!m)return;
+ const src=giftArt(m[2]);
+ if(src)return m[1]==="models"?src.replace("/models-sm/","/models/"):src;
+}
+async function missingImage(file){
+ const match=/^assets\/nft\/(models(?:-sm)?)\/([a-z0-9]+\/[a-z0-9]+)\.webp$/i.exec(file);
+ if(!match)return null;
+ await ready;
+ const model=lookup.get(match[2]);
+ if(!model)return null;
+ const other="assets/nft/"+(match[1]==="models"?"models-sm":"models")+"/"+match[2]+".webp";
+ if(fs.existsSync(path.join(site,other)))return "/rub/"+other;
+ return "https://api.changes.tg/model/"+model.map(encodeURIComponent).join("/")+".png?size="+(match[1]==="models"?512:256);
 }
 
 // Match both parts of the model identity. Never use a collection floor for an individual model.
@@ -137,36 +180,53 @@ async function market(rate,telegram){
  }
  return {at,m,src:updated?"TG Gifts":"Portals + MRKT",updated,stars,starsAt,archiveAt:snapshot.at,rate,training:true};
 }
-module.exports={market,missingImage,daily,standardPrices,ready};
+module.exports={market,missingImage,resolveArt,giftArt,daily,standardPrices,ready};
 
 // Resolve only URLs derived from the bundled model index. Do not forward cookies or user data.
 const previews=new Map(), requests=new Map();
 let bytes=0;
+let active=0;
+const waiting=[];
+async function slot(){
+  if(active<10){active++;return true}
+  if(waiting.length>=60)return false;
+  return new Promise(resolve=>{
+    const next=()=>{clearTimeout(timeout);resolve(true)};
+    const timeout=setTimeout(()=>{waiting.splice(waiting.indexOf(next),1);resolve(false)},8000);
+    waiting.push(next);
+  });
+}
+function release(){
+  if(waiting.length)waiting.shift()();else active--;
+}
 async function preview(url){
   if(!url.startsWith("https://api.changes.tg/model/"))return null;
   const old=previews.get(url);
   if(old&&old.until>Date.now())return old.data;
   if(old){previews.delete(url);bytes-=old.data.length}
   if(requests.has(url))return requests.get(url);
-  if(requests.size>=8)return null;
+
   const job=(async()=>{
-    const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(6000)});
-    if(!response.ok||!response.headers.get("content-type")?.startsWith("image/png"))return null;
-    const parts=[];let length=0;
-    for await(const part of response.body){
-      length+=part.length;
-      if(length>1024*1024)return null;
-      parts.push(part);
-    }
-    const data=Buffer.concat(parts);
-    if(data.length<24||data.readUInt32BE()!==0x89504e47)return null;
-    while(bytes+length>24*1024*1024){
-      const first=previews.keys().next().value;
-      bytes-=previews.get(first).data.length;previews.delete(first);
-    }
-    bytes+=length;
-    previews.set(url,{data,until:Date.now()+86400000});
-    return data;
+    if(!await slot())return null;
+    try{
+      const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(6500)});
+      if(!response.ok||!response.headers.get("content-type")?.startsWith("image/png"))return null;
+      const parts=[];let length=0;
+      for await(const part of response.body){
+        length+=part.length;
+        if(length>1024*1024)return null;
+        parts.push(part);
+      }
+      const data=Buffer.concat(parts);
+      if(data.length<24||data.readUInt32BE()!==0x89504e47)return null;
+      while(bytes+length>24*1024*1024){
+        const first=previews.keys().next().value;
+        bytes-=previews.get(first).data.length;previews.delete(first);
+      }
+      bytes+=length;
+      previews.set(url,{data,until:Date.now()+86400000});
+      return data;
+    }finally{release()}
   })().catch(()=>null).finally(()=>requests.delete(url));
   requests.set(url,job);return job;
 }

@@ -62,8 +62,11 @@ function d(){if(!f())return Promise.resolve();if(r)return r;clearTimeout(c),c=0;
 
 const gameNames={rocket:"Ракетка",arena:"Арена",upgrade:"Апгрейд",giftstorm:"Gift Storm",cases:"Кейсы","case-battle":"Кейс-батл",cow:"Коровка",reys:"Рейс",manor:"Особняк",mines:"Мины",blackjack:"Блэкджек",plinko:"Plinko",merge:"Gift Merge"};
 let polling=false,lastSeen=0;
-let botOnline=0, roster=[], heartbeat, sequence=0, actionTime=0, activityGame="";
-const gameNow=()=>location.hash.match(/^#\/(?:game\/)?([a-z-]+)/)?.[1]||"";
+let botOnline=0, roster=[], heartbeat, sequence=0, actionTime=0, activityGame="", activityGift="";
+const gameNow=()=>{
+ const route=location.hash.match(/^#\/(?:game\/)?([a-z-]+)/)?.[1]||"";
+ return ({case:"cases",refcase:"cases",freecase:"cases",hw:"cases",giftroad:"cow",giftmerge:"merge"})[route]||route;
+};
 export function playerFace(member){
   const face=document.createElement("span");
   face.className="live-avatar";
@@ -78,52 +81,132 @@ export function playerFace(member){
   }
   return face;
 }
-function showRoster(){
-  const game=gameNow();
-  for(const root of document.querySelectorAll("[data-bot-live]")){
-    const local=root.hasAttribute("data-local");
-    const list=roster.filter(row=>!local||row.game===game).slice(0,16);
-    const sig=JSON.stringify(list.map(p=>[p.key,p.game,p.me,p.avatar,p.name]));
-    if(root.dataset.sig===sig)continue;
-    root.dataset.sig=sig;
-    root.hidden=!list.length;
-    root.replaceChildren();
-    if(!list.length)continue;
-    const label=document.createElement("strong");
-    label.textContent="LIVE";root.append(label);
-    for(const p of list){
-      const el=document.createElement("a");
-      el.href=p.me?"#/profile":"#/player/"+p.key;
-      el.textContent=(p.me?"Вы":p.name)+" · "+gameNames[p.game];
-      el.prepend(playerFace(p));
-      el.title="Недавняя активность в игре";
-      root.append(el);
-    }
-  }
+const strips=new WeakMap();
+let liveKit,feed=[];
+const gameThumb=game=>new URL("../img/covers/"+(game==="cases"?"battle":game)+"-thumb.webp",import.meta.url).href;
+async function paintStrip(root,rows){
+ if(!rows.length){root.hidden=true;root.dataset.sig="";root.replaceChildren();strips.delete(root);return}
+ const signature=JSON.stringify(rows);
+ if(root.dataset.sig===signature)return;
+ root.dataset.sig=signature;
+ const [kit,ui]=await(liveKit??=Promise.all([import("./components/live-wins.js"),import("./ui.js")]));
+ await kit.ensureLiveCss();
+ if(!root.isConnected||root.dataset.sig!==signature)return;
+ root.hidden=false;
+ let state=strips.get(root);
+ if(!state){
+   root.classList.remove("bot-live");
+   root.classList.add("lw","training-live");
+   root.setAttribute("role","region");
+   root.setAttribute("aria-label","LIVE · Недавние игры за 2 минуты");
+   root.innerHTML='<div class="lw__head"><span class="lw__title"><span class="lw__dot"></span><span class="lw__live">LIVE</span></span></div><div class="lw__viewport"><ul class="lw__track list-reset" role="list"></ul></div>';
+   state={track:root.querySelector("ul"),viewport:root.querySelector(".lw__viewport")};
+   strips.set(root,state);
+ }
+ const {track,viewport}=state;
+ const previous=new Map([...track.children].map(card=>[card.dataset.actor,card]));
+ const atStart=viewport.scrollLeft<5;
+ const anchor=atStart?null:[...track.children].find(card=>card.getBoundingClientRect().right>viewport.getBoundingClientRect().left);
+ const oldLeft=anchor?.getBoundingClientRect().left;
+ for(const [i,p] of rows.entries()){
+   const key=p.key;
+   const sig=JSON.stringify(p);
+   let card=previous.get(key);
+   const fresh=!card;
+   if(!card||card.dataset.row!==sig){
+     const game=gameNames[p.game];
+     const fallback=gameThumb(p.game);
+     const gift=/^assets\/nft\/(?:models-sm\/[A-Za-z0-9]+|standard\/sm)\/[a-zA-Z0-9]+\.webp$/.test(p.art||"");
+     const src=gift?new URL("../../"+p.art,import.meta.url).href:fallback;
+     const who=p.me?"Вы":p.name;
+     const win=p.payout>0;
+     const sum=win?ui.moneyInline(p.payout,{cur:"TON"}):game;
+     const tpl=document.createElement("template");
+     tpl.innerHTML=String(kit.liveCardHtml({
+       href:p.me?"#/profile":"#/player/"+key,arts:[{src,game:!gift}],who,sum,
+       cls:[p.me?"is-own":"",win?"has-prize":"is-playing"].join(" "),
+       tier:win?3:gift?2:1,label:who+" · "+game+(win?" · Выигрыш":"")
+     }));
+     const next=tpl.content.firstElementChild;
+     next.dataset.actor=key;next.dataset.row=sig;
+     next.querySelector(".lw-card__ava").replaceChildren(playerFace(p));
+     const art=next.querySelector(".lw-card__art img");
+     if(i<3)art.loading="eager";
+     if(gift){
+       art.style.backgroundImage=`url("${fallback}")`;
+       art.style.backgroundSize="cover";art.style.borderRadius="10px";
+       art.addEventListener("load",()=>{art.style.backgroundImage="";},{once:true});
+     }
+     if(gift)art.addEventListener("error",()=>{art.src=fallback},{once:true});
+     if(card)card.replaceWith(next);
+     card=next;
+   }
+   previous.delete(key);
+   if(track.children[i]!==card)track.insertBefore(card,track.children[i]||null);
+   if(fresh&&atStart&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+     card.animate?.([{transform:"translateX(-9px)",opacity:0},{transform:"none",opacity:1}],{duration:260,easing:"ease-out"});
+   }
+ }
+ for(const stale of previous.values())stale.remove();
+ if(atStart)viewport.scrollLeft=0;
+ else if(anchor?.isConnected)viewport.scrollLeft+=anchor.getBoundingClientRect().left-oldLeft;
 }
-export const activePlayer = id=>roster.find(p=>p.key===id);
+function showRoster(){
+ const game=gameNow();
+ for(const root of document.querySelectorAll("[data-bot-live]")){
+   if(!root.hasAttribute("data-local")){
+     const list=feed.filter(p=>gameNames[p.game]&&/^[0-9a-f]{24}$/.test(p.key)).slice(0,24);
+     paintStrip(root,list).catch(()=>{root.dataset.sig="";root.hidden=true});
+     continue;
+   }
+   const list=roster.filter(p=>p.game===game).slice(0,16);
+   const sig=JSON.stringify(list);
+   if(root.dataset.sig===sig)continue;
+   root.dataset.sig=sig;root.hidden=!list.length;
+   root.replaceChildren();
+   if(!list.length)continue;
+   const label=document.createElement("strong");
+   label.textContent="LIVE";root.append(label);
+   for(const p of list){
+     const link=document.createElement("a");
+     link.href=p.me?"#/profile":"#/player/"+p.key;
+     link.textContent=p.me?"Вы":p.name;
+     link.prepend(playerFace(p));root.append(link);
+   }
+ }
+}
+export const activePlayer=id=>feed.find(p=>p.key===id)||roster.find(p=>p.key===id);
 async function pulse(hidden=false) {
   polling=true;
   const seq=++sequence, game=gameNow(), initData=window.Telegram?.WebApp?.initData;
   const action=!!actionTime && activityGame===game && Date.now()-actionTime<8000;
-  if(action)actionTime=0;
+  const gift=action?activityGift:undefined;
+  if(action){actionTime=0;activityGift=""}
   try{
     if(!initData)throw Error();
-    const res=await fetch("/bapi/presence",{method:"POST",keepalive:hidden,cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({initData,game,hidden,action}),signal:AbortSignal.timeout(4500)});
+    const res=await fetch("/bapi/presence",{method:"POST",keepalive:hidden,cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({initData,game,hidden,action,gift}),signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const a=await res.json();if(seq!==sequence)return;
-    lastSeen=Date.now();botOnline=a.online;roster=a.players;
+    if(a.avatar&&a.avatar!==globalThis.trainingPhoto&&/^\/bapi\/avatar\/[a-f0-9]{36}$/.test(a.avatar)){
+      globalThis.trainingPhoto=a.avatar;
+      for(const face of document.querySelectorAll(".topbar__avatar .avatar,.p-avatar .avatar,.pmenu__head .avatar")){
+        const img=new Image();img.alt="";img.src=a.avatar;face.replaceChildren(img);
+      }
+    }
+    lastSeen=Date.now();botOnline=a.online;roster=a.players||[];feed=a.feed||roster;
     i=Object.create(null);
     for(const [game,n] of Object.entries(a.counts)) if(w[game]) i[w[game]]=n;
   }catch{
     if(seq!==sequence)return;
     if(Date.now()-lastSeen<6500)return;
-    botOnline=0;roster=[];i=Object.create(null)
+    botOnline=0;roster=[];feed=[];i=Object.create(null)
   }finally{if(seq===sequence)polling=false}
   v();showRoster();
 }
-function activity(){
+function activity(gift){
   if(document.hidden||!gameNames[gameNow()])return;
+  if(activityGame!==gameNow())activityGift="";
+  if(typeof gift==="string")activityGift=gift;
   actionTime=Date.now();activityGame=gameNow();
   clearTimeout(heartbeat);heartbeat=setTimeout(()=>pulse(document.hidden),220);
 }
@@ -132,9 +215,9 @@ function bindTraining(){
   b=true;
   window.addEventListener("message",e=>{
     if(e.origin!==location.origin||e.source!==document.querySelector("iframe[data-gp-game]")?.contentWindow)return;
-    if(e.data?.type==="training:round")activity();
+    if(e.data?.type==="training:round")activity(e.data.gift);
   });
-  window.addEventListener("training:round",activity);
+  window.addEventListener("training:round",event=>activity(event.detail?.gift));
   window.addEventListener("hashchange",()=>{showRoster();pulse(document.hidden)});
   document.addEventListener("visibilitychange",()=>pulse(document.hidden));
   window.addEventListener("pagehide",()=>pulse(true));

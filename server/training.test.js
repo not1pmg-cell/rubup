@@ -43,7 +43,13 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.equal((await call("training-deposit",11,{action:"request",units:1})).error,"consent");
  assert.equal((await call("claim",11)).error,"consent");
  for(const initData of [sign(11,1),sign(11,0),sign(11)+"0"])assert.equal((await call("claim",11,{initData})).status,401);
- assert.equal((await call("access",11,{accept:true})).status,200);
+ const launch=await call("access",11,{accept:true,photos:true});
+ assert.equal(launch.status,200);
+ assert.match(launch.avatar,/^\/bapi\/avatar\/[0-9a-f]{36}$/);
+ assert.equal((await call("presence",11,{})).avatar,launch.avatar);
+ const picture=await fetch("http://127.0.0.1:"+server.address().port+launch.avatar);
+ assert.equal(picture.headers.get("Content-Type"),"image/svg+xml");
+ assert.match(await picture.text(),/>T<\/text>/);
  assert.equal((await call("claim",11)).credits[0].ton,3);
  await onAdminButton(91,"a:channeladd");await message(91,"@samplechannel");
  assert.deepEqual(db.settings.channels,["samplechannel"]);
@@ -328,4 +334,103 @@ test("Shared profile images use opaque handles, validated hosts and one cached T
  assert.equal(roster.players[0].avatar,photo(user));
  assert.doesNotMatch(JSON.stringify(roster),/telegram|test-token|1897123/);
  assert.equal(await avatar("unknown",telegram,"test-token"),null);
+});
+
+test("Live keeps actual recent plays across navigation without inflating the online count",async()=>{
+ await require("./market").ready;
+ const a={id:578455666,first_name:"Traveller"},b={id:745525686,first_name:"Watcher"};
+ const now=Date.now()+300000;
+ const call=(user,body,t)=>presence(user,body,now+t);
+ assert.deepEqual(call(a,{game:"mines"},1).feed,[]);
+ const first=call(a,{game:"upgrade",action:true,gift:"HypnoLollipop/strabismus",payout:9000},2);
+ assert.equal(first.feed[0].art,"assets/nft/models-sm/HypnoLollipop/strabismus.webp");
+ assert.equal(first.feed[0].payout,undefined);
+ const back=call(a,{game:""},3);
+ assert.equal(back.players.length,0);
+ assert.equal(back.feed.length,1);
+ assert.equal(back.feed[0].me,true);
+ assert.equal(back.feed[0].key,first.feed[0].key);
+ call(a,{hidden:true},4);
+ const other=call(b,{},5);
+ assert.equal(other.online,1);
+ assert.equal(other.feed[0].me,false);
+ assert.doesNotMatch(JSON.stringify(other),/578455666|Traveller/);
+ const again=call(a,{game:"cases",action:true,gift:"https://other.invalid/file.png"},7);
+ assert.equal(again.feed.length,1);
+ assert.equal(again.feed[0].art,undefined);
+ assert.equal(again.feed[0].key,first.feed[0].key);
+ assert.equal(call(b,{},120100).feed.length,0);
+});
+test("Room payouts replace their own play only and cancelled bets disappear from Live",()=>{
+ const {roomActivity,result}=require("./training");
+ const a={id:10501121,first_name:"Anna"},b={id:9023456,first_name:"Viewer"};
+ const now=Date.now()+600000;
+ roomActivity(a,"rocket",701,true,true,now+15000,now);
+ result(a.id,"rocket",700,9000,now+1);
+ assert.equal(presence(b,{},now+2).feed[0].payout,undefined);
+ result(a.id,"rocket",701,0,now+3);
+ assert.deepEqual(presence(b,{},now+4).feed,[]);
+ roomActivity(a,"arena",702,true,true,now+45000,now+5);
+ result(a.id,"arena",702,754,now+6);
+ const view=presence(b,{},now+7);
+ assert.equal(view.feed.length,1);assert.equal(view.feed[0].payout,754);
+ assert.equal(view.feed[0].round,undefined);
+});
+test("Telegram CDN avatars refresh, private photos have safe initials, and old handles expire",async t=>{
+ const {photo,allowPhoto,avatar}=require("./avatar");
+ const user={id:797944,first_name:"Юлия <svg>",photo_url:"https://cdn2.cdn-telegram.org/file/image"};
+ const old=global.fetch;
+ t.after(()=>global.fetch=old);
+ global.fetch=async url=>{assert.equal(url,user.photo_url);return new Response(Buffer.from("89504e470d0a1a0a","hex"))};
+ allowPhoto(user);
+ const original=photo(user).split("/").pop();
+ assert.equal((await avatar(original,null,"")).type,"image/png");
+ delete user.photo_url;allowPhoto(user);
+ assert.equal(await avatar(original,null,""),null);
+ const pic=await avatar(photo(user).split("/").pop(),null,"");
+ assert.ok(pic.initial);
+ assert.match(pic.data.toString(),/>Ю<\/text>/);
+ assert.doesNotMatch(pic.data.toString(),/797944|Юлия/);
+});
+test("Gift images accept legacy sizes and prefer real local files for all eleven standard gifts",async()=>{
+ const {ready,resolveArt,giftArt}=require("./market");await ready;
+ const base="assets/nft/standard/sm/";
+ const standard=fs.readdirSync(path.join(__dirname,"../rub",base)).filter(k=>k.endsWith(".webp"));
+ assert.ok(standard.length>=11);
+ for(const file of standard){
+   assert.equal(await resolveArt("assets/nft/standard/md/load1001-384/"+file.replace(".webp",".avif")),base+file);
+ }
+ assert.equal(await resolveArt("assets/nft/models/load1001/StarNotepad/snowglobe.avif"),"assets/nft/models/StarNotepad/snowglobe.webp");
+ assert.equal(await resolveArt("assets/nft/models-sm/HypnoLollipop/Strabismus.png"),"assets/nft/models-sm/HypnoLollipop/strabismus.webp");
+ assert.ok(fs.existsSync(path.join(__dirname,"../rub",await resolveArt("games/upgrade/gifts/md/HypnoLollipop.webp"))));
+ assert.equal(giftArt("../../server/server.js"),undefined);
+ assert.equal(await resolveArt("games/upgrade/gifts/md/../../file.webp"),undefined);
+});
+test("Concurrent model downloads are queued, coalesced and bounded",async t=>{
+ const {preview}=require("./market");
+ const old=global.fetch;
+ t.after(()=>global.fetch=old);
+ let current=0,max=0,count=0;
+ global.fetch=async()=>{
+   count++;current++;max=Math.max(current,max);
+   await new Promise(resolve=>setTimeout(resolve,12));current--;
+   return new Response(Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(32)]),{headers:{"Content-Type":"image/png"}});
+ };
+ const urls=Array.from({length:20},(_,i)=>"https://api.changes.tg/model/Example/"+i+".png?size=256");
+ const results=await Promise.all([...urls,...urls].map(preview));
+ assert.equal(count,20);assert.ok(max<=10);
+ assert.ok(results.every(p=>p?.length===40));
+});
+
+test("All catalog model paths resolve after the browser separates query strings",async()=>{
+ const {resolveArt}=require("./market");
+ const {NFT_ALL_COLLECTIONS}=await clientModule("data/nft-models.js");
+ for(const collection of NFT_ALL_COLLECTIONS){
+   for(const model of collection.models){
+     for(const url of [model.img.sm,model.img.md]){
+       const name=new URL(url,"https://example.org/").pathname.slice(1);
+       assert.equal(await resolveArt(name),name);
+     }
+   }
+ }
 });

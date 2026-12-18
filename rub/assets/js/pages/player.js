@@ -3,9 +3,15 @@ var ps=Object.defineProperty;var o=(s,a)=>ps(s,"name",{value:a,configurable:!0})
   if(globalThis.RUBUP_TRAINING){
     const member=activePlayer(a.params.id);
     if(member?.me||a.params.id==="me"){a.navigate("/profile",{replace:true});return}
-    p.render(s,n`<section class="training-player"><h1 id="page-title">${member?.name||"Игрок не в сети"}</h1>
-      ${member?n`<p>Недавняя активность · ${a.state.games.find(g=>g.id===member.game)?.name||"Кейсы"}</p>`:""}
-      <a href="#/">К играм</a></section>`);
+    const game=member?.game;
+    const name=a.state.games.find(g=>g.id===game)?.name||"Кейсы";
+    const go=game==="cases"||game==="case-battle"?"#/cases":"#/game/"+game;
+    p.render(s,n`<section class="training-player">
+      <h1 id="page-title">${member?.name||"Игрок не в сети"}</h1>
+      ${member?n`<span class="training-player__caption">Недавняя активность</span>
+      <a class="training-player__game" href="${go}"><img alt="" width="54" height="54" src="${"assets/img/covers/"+(game==="cases"?"battle":game)+"-thumb.webp"}">
+      <strong>${name}</strong><span aria-hidden="true">›</span></a>`:""}
+      <a class="training-player__back" href="#/">К играм</a></section>`);
     if(member)s.querySelector(".training-player")?.prepend(playerFace(member));
     return
   }

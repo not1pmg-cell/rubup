@@ -61,5 +61,10 @@ export async function trainingAccess(){
    btn.disabled=true;btn.textContent=uz?"Tekshirilmoqda…":"Проверяем…";
    gate=await request();
  }
+ if(/^\/bapi\/avatar\/[a-f0-9]{36}$/.test(gate.avatar)){
+   const {me}=await import("./data/mock.js");
+   me.photo_url=gate.avatar;
+   globalThis.trainingPhoto=gate.avatar;
+ }
  dialog.close();dialog.remove();
 }
