@@ -1,5 +1,11 @@
 # NOTE (2026 continuation): this file is a legacy list of previously-missing paths; many entries may now exist.
 # Reconcile against actual repo/files before deletion. See MISSING.md for current factual unresolved list.
+# Reconciled 2026-12-18 against the working tree after integrating `b9508c3`: 339 listed paths, 35 now exist locally, 304 still absent.
+# Genuinely absent nav paths `nav-color0928/games-...` and `nav0930/profile-128.webp` were removed from
+# `rub/assets/js/icons.js` and no longer cause failed requests; `icons0930/earnings-512.webp` exists and is used instead.
+# The Pass-2 downscaled `nav0930/earnings-128.webp` and `icons0930/earnings-128.webp` now exist but are unused by the current mapping.
+# `empty1002/history-...` and `empty1002/feed-...` entries in this list remain genuinely missing
+# (including the 128px variants requested through `empty-art.js`). No originals found in permitted ZIPs/git history.
 
 assets/img/banners1003/case-battle-desktop.avif
 assets/img/case-covers/chernaya-pyatnitsa-360.webp
