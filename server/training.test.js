@@ -121,3 +121,25 @@ test("Upgrade credits one gift once, sale and zero-balance checks",async()=>{
  assert.equal(up.inventory().length,1);assert.equal(up.inventory()[0].model,"strabismus");
  assert.equal(up.sell(round.got).rub,3200);assert.ok(up.sell(round.got).error);assert.equal(balance,3200);
 });
+test("Mini App entry, launch parameters, game indexes and static file boundary",async t=>{
+ await new Promise((resolve,reject)=>server.listen(0,"127.0.0.1",err=>err?reject(err):resolve()));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base="http://127.0.0.1:"+server.address().port;
+ const query="?tgWebAppStartParam=testing";
+ for(const route of ["/","/rub","/index.html"]){
+   const redirect=await fetch(base+route+query,{redirect:"manual"});
+   assert.equal(redirect.status,302);
+   assert.equal(redirect.headers.get("location"),"/rub/"+query);
+ }
+ for(const route of ["/rub/","/rub/"+query,"/rub/index.html","/rub/games/upgrade/"]){
+   const response=await fetch(base+route);
+   assert.equal(response.status,200,route);
+   assert.match(response.headers.get("content-type"),/^text\/html/);
+   const file=route.includes("/games/")?"games/upgrade/index.html":"index.html";
+   assert.equal(await response.text(),fs.readFileSync(path.join(__dirname,"../rub",file),"utf8"));
+ }
+ assert.equal((await fetch(base+"/rub/",{method:"HEAD"})).status,200);
+ assert.equal((await fetch(base+"/rub/assets/js/training-access.js")).status,200);
+ assert.equal((await fetch(base+"/rub/missing-page-for-test.html")).status,404);
+ assert.equal((await fetch(base+"/rub/..%2Frub-other%2Ftest.txt")).status,403);
+});

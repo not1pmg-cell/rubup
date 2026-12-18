@@ -167,9 +167,9 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/")) return send(res, 404, { error: "demo" });
     if (p === "/" || p === "/index.html" || p === "/rub") { res.writeHead(302, { location: "/rub/" + (url.search || "") }); return res.end(); }
     if (p.startsWith("/rub/")) {
-      let file = path.normalize(path.join(SITE, p.slice(5)));
+      // Resolve the directory index before checking containment, including /rub/ itself.
+      const file = path.join(SITE, p.slice(5), p.endsWith("/") ? "index.html" : "");
       if (!file.startsWith(SITE+path.sep)) return send(res, 403, "Forbidden", "text/plain");
-      if (p.endsWith("/")) file = path.join(file, "index.html");
       if (p.startsWith("/rub/assets/nft/models") && !fs.existsSync(file)) {
         const location = await missingImage(p.slice(5));
         if (location) {
