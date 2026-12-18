@@ -40,7 +40,8 @@
   DemoWallet.prototype.credit=function(userId,amount){ amount=Number(amount)||0; if(!(amount>0)) return this.balance(); var b=r2(read(this.storage)+amount); write(this.storage,b); this._bal=b; try{this._onChange(Math.floor(b),{type:'credit',amount:amount});}catch(_){ } return b; };
   DemoWallet.prototype.reset=function(){ write(this.storage,100000); this._bal=100000; try{this._onChange(100000,{type:'reset'});}catch(_){} };
 
-  function makeRound(id, betS){
+  function makeRound(id, betS, clock){
+    var crashAt = 1.8 + Math.random()*6;
     var t=nowMs();
     return {
       id:id,
@@ -51,7 +52,9 @@
       gift:null,
       startAt:t,
       betEndsAt:t + Math.max(1,betS||8)*1000,
-      crashAt: 1.8 + Math.random()*6,
+      crashAt: crashAt,
+      crash: Math.round(crashAt*100),
+      phase_started_at: clock.now(),
       crashedAt:null,
       serverNow:t
     };
@@ -60,26 +63,26 @@
   function RocketEngine(opts){
     opts=opts||{};
     this.wallet=opts.wallet;
-    this.clock=opts.clock||{now:nowMs};
+    this.clock=opts.clock||{now:function(){ return nowMs()/1000; }};
     this.userId=opts.userId||'demo';
     this.cfg = Object.assign({bet_s:8, crash_s:4.5, growth:0.15, min_bet:10, max_bet:100000}, opts.cfg||{});
     this.bet_s = Number(this.cfg.bet_s)||8;
     this.crash_s = Number(this.cfg.crash_s)||4.5;
     this.growth = Number(this.cfg.growth)||0.15;
     this.run_id = 'demo';
-    this.version = 'demo-shim';
+    this.version = 0;
     this.down = false;
     this.busy = false;
     this.authNeeded = false;
     this.seen = new Set();
     this._pending = [];
-    this._settled = [];
+    this._settled = new Set();
     this._confirmedLabel = '';
     this._motionLabel = '';
     this._motionFrame = null;
     this._motionWait = null;
     this._snapshotAt = nowMs();
-    this._round = makeRound(1, this.bet_s);
+    this._round = makeRound(1, this.bet_s, this.clock);
     this._history = [];
     this._tickTimer = null;
     this._lastTick = nowMs();
@@ -98,16 +101,25 @@
     this._tickTimer = setInterval(function(){ try{ self.tick(); }catch(_){ } }, 100);
   };
 
-  RocketEngine.prototype.multAt=function(ms){
+  RocketEngine.prototype._multiplierAtMs=function(ms){
     ms=Math.max(0, Number(ms)||0);
     var g = this.growth || 0.15;
     return Math.exp(g * (ms/1000));
   };
 
-  RocketEngine.prototype.timeOf=function(mult){
+  RocketEngine.prototype._msForMultiplier=function(mult){
     mult = Math.max(1, Number(mult)||1);
     var g = this.growth || 0.15;
     return (Math.log(mult) / g) * 1000;
+  };
+
+  // game.js renders seconds on its pause-aware clock and integer hundredths.
+  // The demo simulation uses milliseconds and unscaled multipliers internally.
+  RocketEngine.prototype.multAt=function(seconds){
+    return Math.floor(this._multiplierAtMs(seconds*1000)*100);
+  };
+  RocketEngine.prototype.timeOf=function(hundredths){
+    return this._msForMultiplier(hundredths/100)/1000;
   };
 
   RocketEngine.prototype._syncRound=function(){
@@ -116,21 +128,28 @@
     if(r.phase==='waiting'){
       if(t >= r.betEndsAt){
         r.phase='flying';
+        this.version++;
+        r.phase_started_at = this.clock.now();
         r.startAt = t;
         r.serverNow = t;
       }
     } else if(r.phase==='flying'){
-      var m=this.multAt(t - r.startAt);
+      var m=this._multiplierAtMs(t - r.startAt);
       if(m >= r.crashAt){
         r.phase='crashed';
-        r.crashedAt = r.startAt + this.timeOf(r.crashAt);
+        this.version++;
+        this._settled.clear();
+        this._settled.add(r.id);
+        r.phase_started_at = this.clock.now();
+        r.crashedAt = r.startAt + this._msForMultiplier(r.crashAt);
         r.serverNow = r.crashedAt;
         this._pushHistory(r.crashAt);
         try{ this._onBoom({crash: Math.round(r.crashAt*100), bets:r.bets}); }catch(_){ }
         var self=this;
         setTimeout(function(){
           var nextId = (self._round && self._round.id ? self._round.id+1 : 1);
-          self._round = makeRound(nextId, self.bet_s);
+          self._round = makeRound(nextId, self.bet_s, self.clock);
+          self.version++;
           self._pending = [];
           self._snapshotAt = nowMs();
         }, Math.max(1200, (self.crash_s||4.5)*250));
@@ -140,7 +159,7 @@
   };
 
   RocketEngine.prototype._pushHistory=function(mult){
-    this._history.unshift({m: Number(mult)||1, at: Date.now()});
+    this._history.unshift({id:this._round.id, crash:this._round.crash, m: Number(mult)||1, at: Date.now()});
     if(this._history.length>60) this._history.length=60;
   };
 
@@ -158,8 +177,7 @@
   RocketEngine.prototype.sampleFrame=function(){ return {round:this._round, now:nowMs()}; };
   RocketEngine.prototype.displayNow=function(){ return nowMs(); };
   RocketEngine.prototype.historyForScreen=function(){
-    // format expected loosely: array of recent multipliers/entries
-    return this._history.slice(0,30).map(function(x){ return {m:x.m, at:x.at}; });
+    return this._history.slice(0,30).map(function(x){ return {id:x.id, crash:x.crash, m:x.m, at:x.at}; });
   };
   RocketEngine.prototype.isStalled=function(){ return false; };
   RocketEngine.prototype.touch=function(){ this._lastTick=nowMs(); };
@@ -202,7 +220,7 @@
     if(r.phase!=='flying') return {ok:false};
     var bet=r.bets.get(this.userId);
     if(!bet || bet.cashed!=null) return {ok:false};
-    var m = this.multAt(nowMs()-r.startAt);
+    var m = this._multiplierAtMs(nowMs()-r.startAt);
     bet.cashed = Math.round(m*100);
     bet.payout = Math.round((bet.amount * m) * 100) / 100;
     try{ if(this.wallet) this.wallet.credit(this.userId, bet.payout, {game:'rocket-demo'}); }catch(_){ }
@@ -231,7 +249,7 @@
   // compatibility aliases / fields some builds may touch
   RocketEngine.prototype.getBets=function(){ return Array.from(this._round.bets.values()); };
   RocketEngine.prototype.getBank=function(){ return {bets:this.getBets(), count:this._round.bets.size}; };
-  RocketEngine.prototype.state=function(){ return {phase:this._round.phase, mult:this.multAt(Math.max(0,nowMs()-this._round.startAt)), round:this._round}; };
+  RocketEngine.prototype.state=function(){ return {phase:this._round.phase, mult:this._multiplierAtMs(Math.max(0,nowMs()-this._round.startAt)), round:this._round}; };
 
   window.RkDemo = { DemoWallet: DemoWallet, RocketEngine: RocketEngine, WALLET_KEY: KEY };
 })();
