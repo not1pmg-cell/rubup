@@ -80,4 +80,68 @@
     if(!window.RUBUP_UP2.create) window.RUBUP_UP2.create = function(opts){ return mkApi(opts); };
     if(!window.RUBUP_UP2.ready) window.RUBUP_UP2.ready = Promise.resolve();
   }
+  // Preserve the local gift inventory format used by the other practice games.
+  const INV_KEY="rubup-demo-inventory", STATE_KEY="training-upgrade-v1";
+  Object.assign(LIMITS,{min_mult:1.05,max_mult:100,min_stake:1,max_items:10,cb_lo:0,cb_hi:0});
+  const base=mkApi;
+  function practice(opts){
+    const api=base(opts);
+    const read=()=>JSON.parse(localStorage.getItem(INV_KEY)||"[]");
+    const inv=()=>{const store=read();return Array.isArray(store)?store:store.items||[]};
+    const write=items=>{const store=read();localStorage.setItem(INV_KEY,JSON.stringify(Array.isArray(store)?items:{...store,items}))};
+    const rounds=()=>JSON.parse(localStorage.getItem(STATE_KEY)||"[]");
+    const save=rows=>localStorage.setItem(STATE_KEY,JSON.stringify(rows.slice(0,40)));
+    const quote=(stake,price)=>{
+      const mult=price/stake,chance=stake>0&&price>0?Math.min(1,stake/price):0;
+      const ok=Number.isFinite(mult)&&stake>=LIMITS.min_stake&&price<=LIMITS.max_win&&mult>=LIMITS.min_mult&&mult<=LIMITS.max_mult;
+      return {stake,ok,chance,mult:chance?mult:0,why:mult<LIMITS.min_mult?"low":"high"};
+    };
+    function settle(id){
+      const rows=rounds(),round=rows.find(item=>item.id===id);
+      if(!round||round.settled)return round;
+      if(round.win){
+         const items=inv();
+         if(!items.some(x=>x.id===round.got))write([{...round.target,key:round.target.key.split("/")[0],id:round.got,at:round.at,source:"upgrade"},...items]);
+      }
+      round.settled=true;save(rows);
+      return round;
+    }
+    return Object.assign(api,{
+      INV_KEY,STATE_KEY,inventory:inv,getInventory:inv,rounds,quote,settle,
+      stakeFor:(chance,rub)=>Math.max(1,Math.round(chance*rub)),
+      targetFor:(stake,chance)=>Math.round(stake/chance),
+      sell(id){
+        const items=inv(),i=items.findIndex(x=>String(x.id)===String(id));
+        if(i<0)return {error:"Подарок не найден"};
+        const item=items[i],rub=Math.floor(item.rub);
+        if(!(rub>0&&Number.isFinite(rub)))return {error:"Цена недоступна"};
+        items.splice(i,1);write(items);opts.wallet.set(opts.wallet.get()+rub);return {rub};
+      },
+      settleAll(){for(const item of rounds())if(!item.settled)settle(item.id)},
+      async spinAsync({itemIds=[],balance,target,key}){
+        const rows=rounds();
+        const existing=rows.find(x=>x.key===key);
+        if(existing)return {round:existing};
+        const items=inv(),ids=new Set(itemIds.map(String)),used=items.filter(t=>ids.has(String(t.id)));
+        const gift=opts.byKey(target);
+        if(!gift||gift.available===false)return {error:"Выберите доступный подарок"};
+        if(used.length!==ids.size||ids.size>LIMITS.max_items)return {error:"Проверьте инвентарь"};
+        const cash=Number(balance)||0,available=opts.wallet.get();
+        if(!Number.isFinite(cash)||cash<0||cash>available)return {error:"Недостаточно средств"};
+        const stake=cash+used.reduce((sum,t)=>sum+Math.floor(t.rub),0);
+        const price=Number(gift.рублей),q=quote(stake,price);
+        if(!q.ok)return {error:"Проверьте сумму и стоимость цели"};
+        const u=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
+        const win=u<q.chance,id=crypto.randomUUID();
+        const prize={kind:"item",name:gift.имя,key:target,model:gift.модель?.slug,model_name:gift.имя,coll_name:gift.коллекция,rub:price,img:typeof gift.img==="string"?gift.img:gift.img?.md||""};
+        const round={id,key,at:new Date().toISOString(),stake,balance:cash,target:prize,items:used,win,u,mult:q.mult,chance:q.chance,got:win?"up-"+id:null,payout:win?price:0};
+        if(ids.size)write(items.filter(t=>!ids.has(String(t.id))));
+        opts.wallet.set(available-cash);
+        save([round,...rows]);
+        parent.postMessage({type:"training:round"},location.origin);
+        return {round};
+      }
+    });
+  }
+  window.RUBUP_UP2.create=practice;
 })();

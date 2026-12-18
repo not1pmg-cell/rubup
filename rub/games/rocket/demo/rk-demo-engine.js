@@ -52,6 +52,7 @@
       gift:null,
       startAt:t,
       betEndsAt:t + Math.max(1,betS||8)*1000,
+      flight_s:Math.log(crashAt)/.15,
       crashAt: crashAt,
       crash: Math.round(crashAt*100),
       phase_started_at: clock.now(),
@@ -64,7 +65,7 @@
     opts=opts||{};
     this.wallet=opts.wallet;
     this.clock=opts.clock||{now:function(){ return nowMs()/1000; }};
-    this.userId=opts.userId||'demo';
+    this.userId=opts.userId||1;
     this.cfg = Object.assign({bet_s:8, crash_s:4.5, growth:0.15, min_bet:10, max_bet:100000}, opts.cfg||{});
     this.bet_s = Number(this.cfg.bet_s)||8;
     this.crash_s = Number(this.cfg.crash_s)||4.5;
@@ -93,7 +94,51 @@
     this._onError = typeof opts.onError==='function'?opts.onError:function(){};
     this._onUser = typeof opts.onUser==='function'?opts.onUser:function(){};
     this._ensureLoop();
+    if(window.parent?.RUBUP_TRAINING&&parent.Telegram?.WebApp?.initData){
+      this.network=parent.Telegram.WebApp.initData;
+      this.broadcast();
+      this.roomTimer=setInterval(()=>{if(!document.hidden)this.broadcast()},1300);
+    }
   }
+
+  RocketEngine.prototype.broadcast=async function(action="state",amount=0){
+    if(!this.network)return;
+    const sent=Date.now();
+    try{
+      const response=await fetch("/bapi/rocket",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({initData:this.network,action,amount,round:this._round.id}),signal:AbortSignal.timeout(4100)});
+      if(!response.ok)return;
+      const view=await response.json();
+      if(view.now<(this.lastSeen||0))return;
+      this.lastSeen=view.now;
+      const delta=(Date.now()+sent)/2-view.now;
+      let r=this._round;
+      if(view.id!==r.id){
+        if(r.bets.has(this.userId)&&r.phase!=="crashed")return;
+        r=this._round=makeRound(view.id,this.bet_s,this.clock);
+        r.crash=view.crash;r.crashAt=view.crash/100;r.flight_s=Math.log(r.crashAt)/this.growth;
+        r.betEndsAt=r.startAt=view.launch+delta;
+        r.roomEnd=view.end+delta;
+        if(view.now>=view.boom){
+          r.phase="crashed";r.phase_started_at=this.clock.now()-(view.now-view.boom)/1000;
+        }else if(view.now>=view.launch){
+          r.phase="flying";r.phase_started_at=this.clock.now()-(view.now-view.launch)/1000;
+        }else{
+          r.phase_started_at=this.clock.now()-(view.now-view.id)/1000;
+          for(const pending of this._pending.splice(0)){
+            try{this.placeBet(pending)}catch(e){this._onError(e)}
+          }
+        }
+      }
+      for(const id of r.order)if(id!==this.userId)r.bets.delete(id);
+      r.order=r.order.filter(id=>id===this.userId);
+      for(const other of view.others){
+        r.bets.set(other.user_id,{...other,stake:other.amount,bet_id:other.user_id});
+        r.order.push(other.user_id);
+      }
+      this.version++;
+    }catch{} // Disconnected users retain local practice.
+  };
 
   RocketEngine.prototype._ensureLoop=function(){
     var self=this;
@@ -125,16 +170,24 @@
   RocketEngine.prototype._syncRound=function(){
     var r=this._round;
     var t=nowMs();
+    if(r.roomEnd&&t>r.roomEnd+6000&&r.phase==='crashed'){
+      this._round=makeRound(1,this.bet_s,this.clock);
+      this.version++;
+      for(const item of this._pending.splice(0))try{this.placeBet(item)}catch{}
+      return this._round;
+    }
     if(r.phase==='waiting'){
       if(t >= r.betEndsAt){
         r.phase='flying';
         this.version++;
         r.phase_started_at = this.clock.now();
-        r.startAt = t;
+        r.startAt = r.roomEnd?r.betEndsAt:t;
         r.serverNow = t;
       }
     } else if(r.phase==='flying'){
       var m=this._multiplierAtMs(t - r.startAt);
+      const auto=r.bets.get(this.userId)?.auto;
+      if(auto>=110 && auto/100<r.crashAt && m>=auto/100 && r.bets.get(this.userId).cashed==null)this.cashOut(this.userId,auto/100);
       if(m >= r.crashAt){
         r.phase='crashed';
         this.version++;
@@ -144,13 +197,16 @@
         r.crashedAt = r.startAt + this._msForMultiplier(r.crashAt);
         r.serverNow = r.crashedAt;
         this._pushHistory(r.crashAt);
+        try{this._onSettled(r)}catch{}
         try{ this._onBoom({crash: Math.round(r.crashAt*100), bets:r.bets}); }catch(_){ }
         var self=this;
         setTimeout(function(){
+          if(self._round!==r||r.roomEnd)return;
           var nextId = (self._round && self._round.id ? self._round.id+1 : 1);
           self._round = makeRound(nextId, self.bet_s, self.clock);
           self.version++;
-          self._pending = [];
+          var pending=self._pending.splice(0);
+          pending.forEach(function(item){try{self.placeBet(item)}catch(e){self._onError(e)}});
           self._snapshotAt = nowMs();
         }, Math.max(1200, (self.crash_s||4.5)*250));
       }
@@ -182,7 +238,7 @@
   RocketEngine.prototype.isStalled=function(){ return false; };
   RocketEngine.prototype.touch=function(){ this._lastTick=nowMs(); };
   RocketEngine.prototype.leave=function(){};
-  RocketEngine.prototype.fastForward=function(){ if(this._round && this._round.phase==='waiting'){ this._round.betEndsAt = nowMs()-1; this._syncRound(); } return true; };
+  RocketEngine.prototype.fastForward=function(){ if(this._round && this._round.phase==='waiting'){ this._round.betEndsAt = nowMs()+this.bet_s*1000; } return true; };
   RocketEngine.prototype.ready = Promise.resolve(true);
 
   RocketEngine.prototype.cashCapFor=function(amount){
@@ -198,9 +254,11 @@
     var name = req.name || 'Вы';
     var auto = req.auto==null ? null : Number(req.auto);
     var r=this._round;
+    if(!(amount>0)||amount>this.wallet.balance(uid))throw new Error("Недостаточно средств");
+    if(this._pending.some(p=>p.user_id===uid)||r.phase==='waiting'&&r.bets.has(uid))throw new Error("Ставка уже принята");
     if(r.phase!=='waiting') {
       var pending={user_id:uid,name:name,amount:amount,auto:auto,placedFor:r.id+1,id:'p'+Math.random().toString(36).slice(2)};
-      this._pending.push(pending);
+      this._pending.push(pending); this.version++;
       return pending;
     }
     if(!this.wallet || !this.wallet.debit(uid, amount, {game:'rocket-demo'})){
@@ -209,34 +267,40 @@
       throw err;
     }
     var bet={bet_id:'b'+Math.random().toString(36).slice(2), user_id:uid, name:name, amount:amount, auto:auto, cashed:null, payout:0};
-    r.bets.set(uid, bet);
+    bet.stake=amount;
+    r.bets.set(uid, bet);this.version++;this.broadcast("play",amount);
+    if(window.parent!==window)window.parent.postMessage({type:"training:round"},location.origin);
     r.order.push(uid);
     if(uid===this.userId) try{ this._onBalance(this.wallet.balance(uid)); }catch(_){ }
     return bet;
   };
 
-  RocketEngine.prototype.cashOut=function(){
+  RocketEngine.prototype.cashOut=function(uid,automatic){
     var r=this._round;
     if(r.phase!=='flying') return {ok:false};
     var bet=r.bets.get(this.userId);
     if(!bet || bet.cashed!=null) return {ok:false};
-    var m = this._multiplierAtMs(nowMs()-r.startAt);
-    bet.cashed = Math.round(m*100);
+    var m = automatic||this._multiplierAtMs(nowMs()-r.startAt);
+    if(m>=r.crashAt)return {ok:false};
+    bet.cashed = Math.round(m*100);this.version++;
     bet.payout = Math.round((bet.amount * m) * 100) / 100;
     try{ if(this.wallet) this.wallet.credit(this.userId, bet.payout, {game:'rocket-demo'}); }catch(_){ }
     try{ this._onCashout && this._onCashout({user_id:this.userId, amount:bet.amount, mult:m, payout:bet.payout}); }catch(_){ }
     try{ this._onBalance(this.wallet.balance(this.userId)); }catch(_){ }
+    this.broadcast("stop");this._onPaid(r,bet);
     return {ok:true, mult:m, payout:bet.payout};
   };
 
   RocketEngine.prototype.cancelBet=function(){
     var r=this._round;
-    // remove pending for user
+    this.version++;
+    var queued=this._pending.length;
     this._pending = this._pending.filter(function(p){ return p.user_id !== this.userId; }.bind(this));
+    if(queued!==this._pending.length)return {ok:true};
     if(r.phase==='waiting'){
       var bet=r.bets.get(this.userId);
       if(bet && bet.cashed==null){
-        r.bets.delete(this.userId);
+        r.bets.delete(this.userId);this.broadcast("cancel");
         r.order = r.order.filter(function(id){ return id !== this.userId; }.bind(this));
         try{ if(this.wallet) this.wallet.credit(this.userId, bet.amount, {game:'rocket-demo-cancel'}); }catch(_){ }
         try{ this._onBalance(this.wallet.balance(this.userId)); }catch(_){ }

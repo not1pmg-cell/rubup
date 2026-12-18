@@ -30,3 +30,4 @@
   window.ManorDemo = api;
   window.RubupManorDemo = window.RubupManorDemo || api;
 })();
+window.practiceLanes("manor",window.ManorDemo);

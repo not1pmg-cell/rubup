@@ -21,7 +21,7 @@
   var bal=read();
   var api={
     get:function(){ return bal; },
-    balance:function(){ return bal; },
+    rub:function(){return bal;},balance:function(){ return bal; },
     set:function(v){ bal=Math.max(0,Math.floor(Number(v)||0)); write(bal); emit('set'); return bal; },
     debit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); if(bal<a) return false; bal-=a; write(bal); emit(reason||'debit'); return true; },
     credit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); bal+=a; write(bal); emit(reason||'credit'); return bal; },

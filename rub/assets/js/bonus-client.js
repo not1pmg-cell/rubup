@@ -8,7 +8,7 @@ if (user?.id) {
   me.tg_id = user.id;
   me.first_name = user.first_name || me.first_name;
   me.username = user.username || null;
-  me.photo_url = user.photo_url || null;
+  if(!globalThis.RUBUP_TRAINING)me.photo_url = user.photo_url || null;
 }
 
 const start = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get("tgWebAppStartParam") || "";

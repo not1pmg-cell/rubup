@@ -1,5 +1,6 @@
 // RubUP: сайт + бонусы + Telegram-бот с админ-панелью. Без внешних зависимостей (Node 18+).
 "use strict";
+const {access,prompt,channels}=require("./access");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -21,7 +22,7 @@ if (!ADMIN_IDS.size) console.warn("[rubup] ADMIN_IDS yo'q: /admin hech kimga och
 
 // ---------- хранилище ----------
 let db = { settings: { welcome_ton: 0, ref_ton: 0, ton_rate: 284.5 }, users: {}, codes: {} };
-try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) }; } catch {}
+try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) }; } catch (e) { if(e.code!=="ENOENT") throw e; }
 for (const u of Object.values(db.users)) if (u.opened === undefined) u.opened = true; // старые записи: welcome уже выдан
 let saveTimer = null;
 function save() {
@@ -39,16 +40,17 @@ const num = (s) => Number(String(s || "").replace(",", "."));
 function checkInitData(initData) {
   const params = new URLSearchParams(initData || "");
   const user = (() => { try { return JSON.parse(params.get("user") || "null"); } catch { return null; } })();
-  if (!user || !user.id) return null;
+  if (!user || !Number.isSafeInteger(user.id) || user.id<=0) return null;
   const authDate = Number(params.get("auth_date") || 0);
+  if (BOT_TOKEN && (!authDate || authDate>Date.now()/1000+60)) return null;
   if (authDate && (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > INITDATA_MAX_AGE)) return null;
-  if (!BOT_TOKEN) return DEV ? user : null;
+  if (!BOT_TOKEN) return DEV && ["127.0.0.1","localhost","::1"].includes(HOST) ? user : null;
   const hash = params.get("hash");
   params.delete("hash");
   const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
   const secret = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
   const calc = crypto.createHmac("sha256", secret).update(check).digest("hex");
-  if (!hash || hash.length !== calc.length || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(calc))) return null;
+  if (!hash || !/^[a-f0-9]{64}$/.test(hash) || hash.length !== calc.length || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(calc))) return null;
   return user;
 }
 
@@ -68,7 +70,7 @@ function ensureUser(user) {
   return { u, isNew };
 }
 function applyRef(u, start) {
-  if (u.ref_by || !/^\d+$/.test(start || "") || start === u.id || !db.users[start]) return;
+  if (db.settings.refs_off || u.ref_by || !/^\d+$/.test(start || "") || start === u.id || !db.users[start]?.opened) return;
   u.ref_by = start;
   if (db.settings.ref_ton > 0) db.users[start].pending.push({ ton: db.settings.ref_ton, label: `Бонус за друга: ${u.name}` });
 }
@@ -80,7 +82,7 @@ function claim(user, start, balanceRub) {
   if (!u.opened) {
     u.opened = true;
     if (db.settings.welcome_ton > 0) credits.push({ ton: db.settings.welcome_ton, label: "Приветственный бонус" });
-    applyRef(u, start); // реферал засчитывается только новому игроку
+    applyRef(u, u.invite || start); delete u.invite; // реферал засчитывается только новому игроку
   }
   if (/^b_[A-Za-z0-9]+$/.test(start || "")) {
     const code = start.slice(2), c = db.codes[code];
@@ -102,7 +104,7 @@ function codeLink(code) {
 }
 function findUser(ref) {
   ref = String(ref || "").trim().replace(/^@/, "");
-  if (db.users[ref]) return db.users[ref];
+  if (Object.hasOwn(db.users,ref)) return db.users[ref];
   return Object.values(db.users).find((u) => u.username && u.username.toLowerCase() === ref.toLowerCase()) || null;
 }
 
@@ -132,26 +134,55 @@ function serveFile(req, res, file) {
   });
 }
 
+const { presence } = require("./training.js");
+const { rocket } = require("./rocket.js");
+const { arena } = require("./arena.js");
+const { market, missingImage, preview } = require("./market.js");
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
     const p = decodeURIComponent(url.pathname);
 
-    if (p === "/bapi/config") return send(res, 200, { bot: BOT_USERNAME, ton_rate: db.settings.ton_rate });
-    if (p === "/bapi/claim" && req.method === "POST") {
+    if (["/bapi/access","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
       const body = await readBody(req);
       const user = checkInitData(body.initData);
-      if (!user) return send(res, 401, { error: "bad initData" });
-      const start = String(body.start || "").slice(0, 64);
-      return send(res, 200, { credits: claim(user, start, Number(body.balance)), ton_rate: db.settings.ton_rate });
+      const issued = Number(new URLSearchParams(body.initData || "").get("auth_date"));
+      if (!user || !Number.isFinite(issued) || !issued || issued > Date.now()/1000 + 60) return send(res,401,{error:"bad initData"});
+      const {u}=ensureUser(user);
+      if(p==="/bapi/access" && body.accept===true && !u.acceptedAt) {u.acceptedAt=Date.now();save()}
+      const gate=await access(db,user,tg,p==="/bapi/access"&&body.refresh===true);
+      if(gate)return send(res,403,gate);
+      if(p==="/bapi/referrals")return send(res,200,{link:!db.settings.refs_off&&BOT_USERNAME&&u.opened?"https://t.me/"+BOT_USERNAME+"?start="+u.id:null,bonus:db.settings.ref_ton,count:Object.values(db.users).filter(x=>x.ref_by===u.id).length});
+      if(p==="/bapi/access") return send(res,200,{ok:true});
+      if(p==="/bapi/presence")return send(res,200,presence(user,body));
+      if(p==="/bapi/rocket")return send(res,200,rocket(user,body));
+      if(p==="/bapi/arena")return send(res,200,arena(user,body));
+      const param=String(new URLSearchParams(body.initData).get("start_param") || body.start || u.start || "").slice(0,64);
+      const result=claim(user,param,Number(body.balance));
+      delete u.start;
+      return send(res,200,{credits:result,ton_rate:db.settings.ton_rate});
     }
-
+    if (p === "/bapi/market" && req.method === "GET") return send(res,200,await market(db.settings.ton_rate));
+    if (p === "/bapi/config") return send(res, 200, { requiresTelegram: !!channels(db.settings).length, bot: BOT_USERNAME, ton_rate: db.settings.ton_rate });
     if (p.startsWith("/api/")) return send(res, 404, { error: "demo" });
     if (p === "/" || p === "/index.html" || p === "/rub") { res.writeHead(302, { location: "/rub/" + (url.search || "") }); return res.end(); }
     if (p.startsWith("/rub/")) {
       let file = path.normalize(path.join(SITE, p.slice(5)));
-      if (!file.startsWith(SITE)) return send(res, 403, "Forbidden", "text/plain");
+      if (!file.startsWith(SITE+path.sep)) return send(res, 403, "Forbidden", "text/plain");
       if (p.endsWith("/")) file = path.join(file, "index.html");
+      if (p.startsWith("/rub/assets/nft/models") && !fs.existsSync(file)) {
+        const location = await missingImage(p.slice(5));
+        if (location) {
+          const png=await preview(location)||location.endsWith("size=512")&&await preview(location.replace("size=512","size=256"));
+          if(png){
+            res.writeHead(200,{"content-type":"image/png","content-length":png.length,"cache-control":"public,max-age=86400"});
+            return res.end(req.method==="HEAD"?undefined:png);
+          }
+
+          res.writeHead(302,{location,"cache-control":"public, max-age=3600","referrer-policy":"no-referrer"});
+          return res.end();
+        }
+      }
       return serveFile(req, res, file);
     }
     send(res, 404, "Not found", "text/plain; charset=utf-8");
@@ -163,7 +194,7 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- Telegram-бот ----------
 async function tg(method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(method==="getUpdates"?65000:9000), body: JSON.stringify(body || {}) });
   return r.json();
 }
 function appUrl(param) {
@@ -177,6 +208,8 @@ const say = (chat_id, text, reply_markup) => tg("sendMessage", { chat_id, text, 
 const waiting = new Map();
 
 const MENU = { inline_keyboard: [
+  [{ text: "📢 Majburiy obuna", callback_data:"a:channels" },{text:"👥 Referallar",callback_data:"a:refs"}],
+  [{text:"🧪 Test depoziti ×100",callback_data:"a:simulate"}],
   [{ text: "📊 Statistika", callback_data: "a:stats" }, { text: "⚙️ Sozlamalar", callback_data: "a:settings" }],
   [{ text: "🎁 Bonus link yaratish", callback_data: "a:newlink" }, { text: "📋 Linklar", callback_data: "a:links" }],
   [{ text: "➕ Balans qo'shish", callback_data: "a:add" }, { text: "➖ Balans ayirish", callback_data: "a:sub" }],
@@ -223,9 +256,27 @@ function usersText() {
 async function onAdminButton(chat, data) {
   const [, act, arg] = data.split(":");
   if (act === "menu") { waiting.delete(chat); return say(chat, "🛠 <b>Admin panel</b>", MENU); }
+  waiting.delete(chat);
+  if(act==="channeladd"||act==="simulate"){
+    waiting.set(chat,{act});
+    return say(chat,act==="simulate"?"Faqat bepul simulyatsiya. ID va test miqdorini kiriting. <code>123456789 1</code> → 100 trening TON. Haqiqiy TON qabul qilinmaydi.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
+  }
+  if(act==="removechannel"||act==="channels"){
+    if(act==="removechannel"){db.settings.channels=channels(db.settings).filter(n=>n!==arg);save()}
+    const rows=channels(db.settings).map(n=>[{text:"❌ @"+n,callback_data:"a:removechannel:"+n}]);
+    rows.push([{text:"➕ Kanal qo‘shish",callback_data:"a:channeladd"}],...BACK.inline_keyboard);
+    return say(chat,"📢 Majburiy obuna · "+channels(db.settings).length+" ta kanal. Olib tashlash uchun nomini bosing.",{inline_keyboard:rows});
+  }
+  if(act==="refs"||act==="toggle"){
+    if(act==="toggle"){db.settings.refs_off=!db.settings.refs_off;save()}
+    const counts=new Map();
+    for (const u of Object.values(db.users)) if(u.ref_by)counts.set(u.ref_by,1+(counts.get(u.ref_by)||0));
+    const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([id,n])=>esc(db.users[id]?.name)+" · "+n);
+    return say(chat,["👥 Referallar · "+(db.settings.refs_off?"o‘chiq":"faol"),"Bonus "+db.settings.ref_ton+" trening TON","Taklif qilinganlar "+[...counts.values()].reduce((a,b)=>a+b,0),...top].join("\n"),{inline_keyboard:[[{text:db.settings.refs_off?"Yoqish":"O‘chirish",callback_data:"a:toggle"},{text:"Bonus",callback_data:"a:set:ref_ton"}],...BACK.inline_keyboard]});
+  }
   if (act === "stats") return say(chat, statsText(), BACK);
   if (act === "settings") return say(chat, settingsText(), SETTINGS_KB);
-  if (act === "set") {
+  if (act === "set" && ["welcome_ton","ref_ton","ton_rate"].includes(arg)) {
     waiting.set(chat, { act: "set", key: arg });
     const label = { welcome_ton: "welcome bonus (TON)", ref_ton: "har bir referal uchun bonus (TON)", ton_rate: "1 TON necha rubl" }[arg];
     return say(chat, `Yangi qiymatni yozing: <b>${label}</b>\nMasalan: <code>5</code>`, CANCEL);
@@ -248,9 +299,31 @@ async function onAdminText(chat, text) {
   const w = waiting.get(chat);
   if (!w) return false;
   const parts = text.trim().split(/\s+/);
+  if(w.act==="channeladd"){
+    const name=text.trim().replace(/^https?:\/\/t\.me\//i,"").replace(/^@/,"").replace(/\/$/,"").toLowerCase();
+    const list=channels(db.settings);
+    if(!/^[a-z][a-z0-9_]{3,31}$/.test(name)||list.includes(name)||list.length>=8){
+      await say(chat,"Ochiq kanal nomini tekshiring. Eng ko‘pi 8 ta har xil kanal.",CANCEL);return true;
+    }
+    const bot=await tg("getMe");
+    const status=bot.ok&&await tg("getChatMember",{chat_id:"@"+name,user_id:bot.result.id});
+    if(!status?.ok||!["creator","administrator"].includes(status.result.status)){
+      await say(chat,"Bot kanal administratori ekanini tekshiring.",CANCEL);return true;
+    }
+    db.settings.channels=[...list,name];save();await onAdminButton(chat,"a:channels");return true;
+  }
+  if(w.act==="simulate"){
+    const u=findUser(parts[0]),input=num(parts[1]);
+    if(!u||!Number.isFinite(input)||input<0.001||input>10000){await say(chat,"ID yoki miqdor xato.",CANCEL);return true}
+    const amount=ton(input*100);
+    u.pending.push({ton:amount,label:"Тренировочное начисление ×100"});
+    save();waiting.delete(chat);
+    await say(chat,esc(u.name)+" · +"+amount+" trening TON. Ilovani qayta ochganda tushadi.",BACK);
+    return true;
+  }
   if (w.act === "set") {
     const v = num(parts[0]);
-    if (!(v >= 0) || (w.key === "ton_rate" && !(v > 0))) { await say(chat, "❗️ Raqam yozing, masalan <code>5</code>", CANCEL); return true; }
+    if (!Number.isFinite(v) || !(v >= 0) || (w.key === "ton_rate" && !(v > 0))) { await say(chat, "❗️ Raqam yozing, masalan <code>5</code>", CANCEL); return true; }
     db.settings[w.key] = w.key === "ton_rate" ? v : ton(v);
     save(); waiting.delete(chat);
     await say(chat, "✅ Saqlandi\n\n" + settingsText(), SETTINGS_KB);
@@ -260,7 +333,7 @@ async function onAdminText(chat, text) {
     const amount = ton(num(parts[0]));
     const max = Math.max(0, Math.floor(num(parts[1]) || 0));
     const note = parts.slice(2).join(" ").slice(0, 80);
-    if (!(amount > 0)) { await say(chat, "❗️ Format: <code>summa limit izoh</code>, masalan <code>10 100</code>", CANCEL); return true; }
+    if (!Number.isFinite(amount) || !(amount > 0)) { await say(chat, "❗️ Format: <code>summa limit izoh</code>, masalan <code>10 100</code>", CANCEL); return true; }
     const code = crypto.randomBytes(4).toString("hex");
     db.codes[code] = { ton: amount, max_uses: max, uses: 0, note, active: true, created: Date.now() };
     save(); waiting.delete(chat);
@@ -271,26 +344,43 @@ async function onAdminText(chat, text) {
     const u = findUser(parts[0]);
     const amount = ton(num(parts[1]));
     if (!u) { await say(chat, "❗️ Bunday foydalanuvchi topilmadi. U kamida bir marta botga kirgan bo'lishi kerak.\nFormat: <code>ID summa</code>", CANCEL); return true; }
-    if (!(amount > 0)) { await say(chat, "❗️ Summani yozing, masalan <code>123456789 5</code>", CANCEL); return true; }
+    if (!Number.isFinite(amount) || !(amount > 0)) { await say(chat, "❗️ Summani yozing, masalan <code>123456789 5</code>", CANCEL); return true; }
     const sign = w.act === "add" ? 1 : -1;
     u.pending.push({ ton: sign * amount, label: sign > 0 ? "Начисление от администратора" : "Списание администратором" });
     save(); waiting.delete(chat);
     await say(chat, `✅ ${esc(u.name)} (<code>${u.id}</code>): ${sign > 0 ? "+" : "−"}${amount} TON\nIlovani ochganda balansiga tushadi.`, BACK);
-    if (sign > 0) say(u.id, `🎁 Вам начислено <b>${amount} TON</b>. Откройте игру, чтобы получить.`, { inline_keyboard: [[{ text: "🎮 Играть", web_app: { url: appUrl("") } }]] }).catch(() => {});
+    if (sign > 0) say(u.id, `🎁 Вам начислено в тренировочном режиме <b>${amount} TON</b>. Откройте игру, чтобы получить.`, { inline_keyboard: [[{ text: "🎮 Играть", web_app: { url: appUrl("") } }]] }).catch(() => {});
     return true;
   }
   return false;
 }
 
+async function enter(user,accept=false) {
+  const {u}=ensureUser(user);
+  if(accept && !u.acceptedAt)u.acceptedAt=Date.now();
+  save();
+  const gate=await access(db,user,tg,true);
+  if(gate)return say(user.id,...prompt(gate));
+  return say(user.id,"🎮 RubUP Training · Тренировочный режим. Без вывода и реальных подарков.",{inline_keyboard:[[{text:"🎮 Играть",web_app:{url:appUrl(u.start)}}],[{text:"👥 Referal",callback_data:"entry:ref"}]]});
+}
+function invite(user) {
+  const {u}=ensureUser(user);
+  if(!u.opened||db.settings.refs_off||!BOT_USERNAME)return say(user.id,"Avval Mini App’ni oching yoki referal bo‘limi yoqilishini kuting.");
+  const count=Object.values(db.users).filter(x=>x.ref_by===u.id).length;
+  return say(user.id,`https://t.me/${BOT_USERNAME}?start=${u.id}\nTaklif qilinganlar · ${count}\nHar biri uchun ${db.settings.ref_ton} trening TON`);
+}
 async function onMessage(m) {
   const chat = m.chat.id, from = String(m.from?.id || ""), text = m.text || "";
   if (m.chat.type !== "private") return;
   const isAdmin = ADMIN_IDS.has(from);
   if (text.startsWith("/start")) {
     const param = text.split(/\s+/)[1] || "";
-    if (m.from) { const { u } = ensureUser(m.from); if (!u.opened) applyRef(u, param); save(); }
-    return say(chat, "Добро пожаловать в RubUP! Нажмите кнопку, чтобы начать игру.", { inline_keyboard: [[{ text: "🎮 Играть", web_app: { url: appUrl(param) } }]] });
+    const {u}=ensureUser(m.from);
+    if(!u.opened && !u.invite && /^\d+$/.test(param) && !db.settings.refs_off && db.users[param]?.opened && param!==u.id)u.invite=param;
+    if(/^[A-Za-z0-9_-]{1,64}$/.test(param))u.start=param;
+    return enter(m.from);
   }
+  if(text==="/ref")return invite(m.from);
   if (text.startsWith("/admin")) {
     if (!isAdmin) return say(chat, `Sizning Telegram ID: <code>${from}</code>\nAdmin bo'lish uchun serverdagi .env fayliga <code>ADMIN_IDS=${from}</code> yozing va serverni qayta ishga tushiring.`);
     waiting.delete(chat);
@@ -306,7 +396,7 @@ async function botLoop() {
     if (info.result?.url) console.warn(`[bot] eski webhook o'chirildi: ${info.result.url}`);
     await tg("deleteWebhook", {});
     await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Играть", web_app: { url: appUrl("") } } });
-    await tg("setMyCommands", { commands: [{ command: "start", description: "Открыть игру" }] });
+    await tg("setMyCommands", { commands: [{ command: "start", description: "Открыть игру" },{command:"ref",description:"Пригласить друзей"}] });
     console.log("[bot] ishga tushdi, menyu tugmasi:", appUrl(""), "| adminlar:", [...ADMIN_IDS].join(",") || "yo'q");
   } catch (e) { console.error("[bot] sozlashda xato:", e.message); }
   let offset = 0;
@@ -321,6 +411,9 @@ async function botLoop() {
           const q = up.callback_query;
           if (q) {
             tg("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
+            if(q.message?.chat?.type!=="private"||q.message.chat.id!==q.from.id) continue;
+            if(q.data==="entry:accept"||q.data==="entry:check")await enter(q.from,q.data==="entry:accept");
+            if(q.data==="entry:ref")await invite(q.from);
             if (ADMIN_IDS.has(String(q.from.id)) && q.message && String(q.data || "").startsWith("a:")) await onAdminButton(q.message.chat.id, q.data);
           }
         } catch (e) { console.error("[bot] update:", e.message); }
@@ -333,4 +426,4 @@ if (require.main === module) {
   botLoop();
   server.listen(PORT, HOST, () => console.log(`[rubup] http://${HOST}:${PORT}/rub/`));
 }
-module.exports = { claim, onMessage, onAdminButton, db };
+module.exports = { server,enter,checkInitData,claim, onMessage, onAdminButton, db };

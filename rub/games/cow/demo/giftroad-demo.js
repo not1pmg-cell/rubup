@@ -90,3 +90,4 @@
   var GiftRoadDemo = { createServer:createServer, config:function(){return createServer().config();}, ladders:ladders, "ЛЕСТНИЦЫ":ЛЕСТНИЦЫ, "лестницы":ЛЕСТНИЦЫ, полос:полос, modes:clone(MODES), levels:clone(LEVELS), "хранилища": storageApi, storage: storageApi, Storage: storageApi };
   window.GiftRoadDemo = GiftRoadDemo;
 })();
+window.practiceLanes("cow",window.GiftRoadDemo);
