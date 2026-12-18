@@ -25,10 +25,4 @@ async function access(db, user, tg, refresh=false) {
   checks.set(user.id,{channels:required,until:now+60000});
   return null;
 }
-function prompt(gate){
-  if(gate.error==="consent")return [notice,{inline_keyboard:[[{text:"✅ Ha, o‘qidim / Да, прочитал",callback_data:"entry:accept"}]]}];
-  const buttons=(gate.missing||[]).map(name=>[{text:"@"+name,url:"https://t.me/"+name}]);
-  buttons.push([{text:"🔄 Tekshirish / Проверить",callback_data:"entry:check"}]);
-  return [gate.missing?"Davom etish uchun kanallarga obuna bo‘ling.\nПодпишитесь на каналы и нажмите «Проверить».":"Obunani tekshirib bo‘lmadi. Qayta urinib ko‘ring.",{inline_keyboard:buttons}];
-}
-module.exports={notice,access,prompt,channels};
+module.exports={access,channels};

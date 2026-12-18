@@ -1,6 +1,6 @@
 // RubUP: сайт + бонусы + Telegram-бот с админ-панелью. Без внешних зависимостей (Node 18+).
 "use strict";
-const {access,prompt,channels}=require("./access");
+const {access,channels}=require("./access");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -92,6 +92,10 @@ function claim(user, start, balanceRub) {
     }
   }
   credits.push(...u.pending.splice(0));
+  if(u.practiceRequest?.status==="approved"){
+    credits.push({ton:u.practiceRequest.credit,label:"Тренировочное пополнение ×100"});
+    u.practiceRequest.status="claimed";
+  }
   for (const c of credits) if (c.ton > 0) u.got_ton = ton(u.got_ton + c.ton);
   if (Number.isFinite(balanceRub)) u.balance_ton = Math.round((balanceRub / db.settings.ton_rate) * 1000) / 1000;
   u.seen = Date.now();
@@ -143,7 +147,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
     const p = decodeURIComponent(url.pathname);
 
-    if (["/bapi/access","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
+    if (["/bapi/access","/bapi/training-deposit","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
       const body = await readBody(req);
       const user = checkInitData(body.initData);
       const issued = Number(new URLSearchParams(body.initData || "").get("auth_date"));
@@ -152,6 +156,18 @@ const server = http.createServer(async (req, res) => {
       if(p==="/bapi/access" && body.accept===true && !u.acceptedAt) {u.acceptedAt=Date.now();save()}
       const gate=await access(db,user,tg,p==="/bapi/access"&&body.refresh===true);
       if(gate)return send(res,403,gate);
+      if(p==="/bapi/training-deposit"){
+        if(body.action==="request"){
+          const value=body.units;
+          if(!ADMIN_IDS.size)return send(res,503,{error:"no_admin"});
+          if(!Number.isSafeInteger(value)||value<1||value>10000)return send(res,400,{error:"amount"});
+          if(!u.practiceRequest || !["pending","approved"].includes(u.practiceRequest.status)){
+            u.practiceRequest={key:crypto.randomBytes(10).toString("hex"),units:value,credit:value*100,status:"pending",at:Date.now()};
+            save();
+          }
+        }
+        return send(res,200,{request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
+      }
       if(p==="/bapi/referrals")return send(res,200,{link:!db.settings.refs_off&&BOT_USERNAME&&u.opened?"https://t.me/"+BOT_USERNAME+"?start="+u.id:null,bonus:db.settings.ref_ton,count:Object.values(db.users).filter(x=>x.ref_by===u.id).length});
       if(p==="/bapi/access") return send(res,200,{ok:true});
       if(p==="/bapi/presence")return send(res,200,presence(user,body));
@@ -209,7 +225,7 @@ const waiting = new Map();
 
 const MENU = { inline_keyboard: [
   [{ text: "📢 Majburiy obuna", callback_data:"a:channels" },{text:"👥 Referallar",callback_data:"a:refs"}],
-  [{text:"🧪 Test depoziti ×100",callback_data:"a:simulate"}],
+  [{text:"📥 Depozit so‘rovlari",callback_data:"a:deposits"},{text:"🧪 Test ×100",callback_data:"a:simulate"}],
   [{ text: "📊 Statistika", callback_data: "a:stats" }, { text: "⚙️ Sozlamalar", callback_data: "a:settings" }],
   [{ text: "🎁 Bonus link yaratish", callback_data: "a:newlink" }, { text: "📋 Linklar", callback_data: "a:links" }],
   [{ text: "➕ Balans qo'shish", callback_data: "a:add" }, { text: "➖ Balans ayirish", callback_data: "a:sub" }],
@@ -257,6 +273,26 @@ async function onAdminButton(chat, data) {
   const [, act, arg] = data.split(":");
   if (act === "menu") { waiting.delete(chat); return say(chat, "🛠 <b>Admin panel</b>", MENU); }
   waiting.delete(chat);
+  if(["deposits","approve","decline"].includes(act)){
+    if(!ADMIN_IDS.has(String(chat)))return;
+    const queue=Object.values(db.users).filter(u=>u.practiceRequest?.status==="pending")
+      .sort((a,b)=>a.practiceRequest.at-b.practiceRequest.at);
+    if(act!=="deposits"){
+      const user=queue.find(u=>u.practiceRequest.key===arg);
+      if(!user)return say(chat,"Bu so‘rov avval ko‘rib chiqilgan.",BACK);
+      user.practiceRequest.status=act==="approve"?"approved":"declined";
+      save();
+      return onAdminButton(chat,"a:deposits");
+    }
+    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor ilova qayta ochilganda tushadi."];
+    const rows=queue.slice(0,8).map((u,i)=>{
+      const req=u.practiceRequest;
+      lines.push(`${i+1}. ${esc(u.name.slice(0,35))} (<code>${u.id}</code>) · ${req.units} → ${req.credit} trening TON`);
+      return [{text:(i+1)+" ✅ Tasdiqlash",callback_data:"a:approve:"+req.key},
+              {text:(i+1)+" ❌ Rad etish",callback_data:"a:decline:"+req.key}];
+    });
+    return say(chat,lines.join("\n"),{inline_keyboard:[...rows,...BACK.inline_keyboard]});
+  }
   if(act==="channeladd"||act==="simulate"){
     waiting.set(chat,{act});
     return say(chat,act==="simulate"?"Faqat bepul simulyatsiya. ID va test miqdorini kiriting. <code>123456789 1</code> → 100 trening TON. Haqiqiy TON qabul qilinmaydi.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
@@ -355,13 +391,13 @@ async function onAdminText(chat, text) {
   return false;
 }
 
-async function enter(user,accept=false) {
+async function enter(user) {
   const {u}=ensureUser(user);
-  if(accept && !u.acceptedAt)u.acceptedAt=Date.now();
   save();
-  const gate=await access(db,user,tg,true);
-  if(gate)return say(user.id,...prompt(gate));
-  return say(user.id,"🎮 RubUP Training · Тренировочный режим. Без вывода и реальных подарков.",{inline_keyboard:[[{text:"🎮 Играть",web_app:{url:appUrl(u.start)}}],[{text:"👥 Referal",callback_data:"entry:ref"}]]});
+  return say(user.id,"Добро пожаловать в RubUP!",{inline_keyboard:[
+    [{text:"🎮 Играть",web_app:{url:appUrl(u.start)}}],
+    [{text:"👥 Referal",callback_data:"entry:ref"}]
+  ]});
 }
 function invite(user) {
   const {u}=ensureUser(user);
@@ -412,7 +448,7 @@ async function botLoop() {
           if (q) {
             tg("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
             if(q.message?.chat?.type!=="private"||q.message.chat.id!==q.from.id) continue;
-            if(q.data==="entry:accept"||q.data==="entry:check")await enter(q.from,q.data==="entry:accept");
+            if(q.data==="entry:accept"||q.data==="entry:check")await enter(q.from);
             if(q.data==="entry:ref")await invite(q.from);
             if (ADMIN_IDS.has(String(q.from.id)) && q.message && String(q.data || "").startsWith("a:")) await onAdminButton(q.message.chat.id, q.data);
           }

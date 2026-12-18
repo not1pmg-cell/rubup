@@ -38,7 +38,9 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  const message=(id,text)=>onMessage({chat:{id,type:"private"},from:{id,first_name:"Test"},text});
  db.settings.welcome_ton=3;db.settings.ref_ton=2;
  await message(11,"/start");
- assert.equal(last.reply_markup.inline_keyboard[0][0].callback_data,"entry:accept");
+ assert.ok(last.reply_markup.inline_keyboard[0][0].web_app.url.endsWith("/rub/"));
+ assert.doesNotMatch(last.text,/тренир|режим|o‘qidim/i);
+ assert.equal((await call("training-deposit",11,{action:"request",units:1})).error,"consent");
  assert.equal((await call("claim",11)).error,"consent");
  for(const initData of [sign(11,1),sign(11,0),sign(11)+"0"])assert.equal((await call("claim",11,{initData})).status,401);
  assert.equal((await call("access",11,{accept:true})).status,200);
@@ -49,6 +51,7 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.equal(db.users[11].pending.length,0);
  assert.equal((await call("access",12,{accept:true})).error,"subscription");
  assert.equal((await call("claim",12)).status,403);
+ assert.equal((await call("training-deposit",12,{action:"request",units:1})).status,403);
  status="member";
  assert.equal((await call("claim",12)).credits.length,1);
  assert.equal((await call("claim",12)).credits.length,0);
@@ -57,6 +60,27 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  await onAdminButton(91,"a:simulate");await message(91,"12 1");
  assert.equal((await call("claim",12)).credits[0].ton,100);
  assert.deepEqual((await call("claim",12)).credits,[]);
+ const request=units=>call("training-deposit",12,{action:"request",units,credit:1e8});
+ for(const value of [0,-1,0.5,10001,"1"])assert.equal((await request(value)).status,400);
+ const first=(await request(2)).request;
+ assert.equal(first.credit,200);
+ assert.equal((await request(3)).request.key,first.key);
+ assert.equal((await call("claim",12)).credits.length,0);
+ await onAdminButton(13,"a:approve:"+first.key);
+ assert.equal((await call("training-deposit",12)).request.status,"pending");
+ await onAdminButton(91,"a:deposits");
+ assert.equal(last.reply_markup.inline_keyboard[0][0].callback_data,"a:approve:"+first.key);
+ await onAdminButton(91,"a:decline:"+first.key);
+ const second=(await request(1)).request;
+ assert.notEqual(first.key,second.key);
+ await onAdminButton(91,"a:approve:"+first.key);
+ assert.equal((await call("training-deposit",12)).request.status,"pending");
+ await onAdminButton(91,"a:approve:"+second.key);
+ await onAdminButton(91,"a:approve:"+second.key);
+ assert.equal((await request(2)).request.status,"approved");
+ assert.equal((await call("claim",12)).credits[0].ton,100);
+ assert.equal((await call("claim",12)).credits.length,0);
+ assert.equal((await call("training-deposit",12)).request.status,"claimed");
  await onAdminButton(91,"a:removechannel:samplechannel");
  assert.equal(db.settings.channels.length,0);
  await onAdminButton(91,"a:toggle");
@@ -77,16 +101,34 @@ test("arena two users, repeat requests, payout once and lone player refund",()=>
  const join={pool,action:"bet",stake:20,op:"one"};
  assert.equal(arena(a,join,200).pool.pot,20);
  assert.equal(arena(a,join,300).pool.pot,20);
+ const added=arena(a,{...join,op:"second",stake:10},350);
+ assert.equal(added.pool.players.length,1);
+ assert.equal(added.pool.stakes.length,2);
+ assert.equal(added.me.amount,30);
+ assert.equal(added.pool.phase,"waiting");
+ assert.equal(added.pool.ends,60200);
+ assert.equal(arena(a,join,370).pool.pot,30);
+ assert.ok(arena(a,{...join,stake:25},380).error);
  assert.equal(arena(b,{...join,stake:40},400).pool.phase,"countdown");
+ const extra=arena(a,{...join,op:"third",stake:10},700);
+ assert.equal(extra.pool.ends,12400);
+ assert.equal(extra.pool.pot,80);
+ assert.equal(extra.pool.players[0].share,0.5);
+ assert.equal(extra.pool.players.length,2);
+ assert.equal(extra.pool.stakes.length,4);
+ assert.equal(extra.me.confirmed,10);
+ assert.equal(arena(a,{op:"second"},800).me.confirmed,10);
  const x=arena(a,{},13000),y=arena(b,{},13000);
  assert.equal(x.pool.phase,"settled");assert.notEqual(x.me.won,y.me.won);
  assert.doesNotMatch(JSON.stringify(x),/9901234|9901235|First|Second/);
- assert.equal((x.payment||y.payment).amount,60);
+ assert.equal((x.payment||y.payment).amount,80);
+ assert.ok(arena(a,{...join,op:"late"},13001).error);
  const winner=x.payment?a:b;
  assert.equal(arena(winner,{ack:pool},14000).payment,undefined);
  const next=arena(a,{},21000).pool.id;
  arena(a,{...join,pool:next},22000);
- assert.equal(arena(a,{},83000).payment.amount,20);
+ arena(a,{...join,pool:next,op:"next"},23000);
+ assert.equal(arena(a,{},83000).payment.amount,40);
 });
 test("rocket shared clock, public participant list, cancellation and cash-out",()=>{
  const {rocket}=require("./rocket");
@@ -142,4 +184,40 @@ test("Mini App entry, launch parameters, game indexes and static file boundary",
  assert.equal((await fetch(base+"/rub/assets/js/training-access.js")).status,200);
  assert.equal((await fetch(base+"/rub/missing-page-for-test.html")).status,404);
  assert.equal((await fetch(base+"/rub/..%2Frub-other%2Ftest.txt")).status,403);
+});
+
+test("Arena client reconciles a lost second response and refunds both stakes once",async()=>{
+ const vm=require("node:vm");
+ const cached=new Map();
+ const localStorage={getItem:key=>cached.get(key),setItem:(key,val)=>cached.set(key,val)};
+ const user={id:301,first_name:"Sample"};
+ const parent={Telegram:{WebApp:{initData:"test",initDataUnsafe:{user}}},postMessage(){}};
+ let now=100000,lose=false;
+ const window={parent};
+ const context=vm.createContext({window,parent,localStorage,crypto,AbortSignal,location:{origin:"https://example.org"},
+    fetch:async(_,opts)=>{
+      const reply=arena(user,JSON.parse(opts.body),now);
+      if(lose){lose=false;throw Error("lost response")}
+      return {ok:true,json:async()=>reply};
+    }});
+ for(const file of ["wallet.js","transport.js"]){
+   vm.runInContext(fs.readFileSync(path.join(__dirname,"../rub/games/arena/demo",file),"utf8"),context);
+ }
+ const wallet=window.RubupDemoWallet,run=window.trainingArena;
+ wallet.set(100.5);
+ const pool=(await run("state")).pool.id;
+ await run("bet",20,pool);
+ assert.equal(wallet.balance(),80.5);
+ lose=true;
+ await assert.rejects(run("bet",30,pool),/lost response/);
+ const snapshot=await run("state");
+ assert.equal(snapshot.me.amount,50);
+ assert.equal(snapshot.pool.players.length,1);
+ assert.equal(wallet.balance(),50.5);
+ await run("state");
+ assert.equal(wallet.balance(),50.5);
+ await assert.rejects(run("bet",60,pool),/Недостаточно/);
+ now+=61000;
+ await run("state");await run("state");
+ assert.equal(wallet.balance(),100.5);
 });

@@ -1,25 +1,45 @@
-window.trainingArena=async function(action,stake,pool,gift=false){
- const tg=parent.Telegram?.WebApp, wallet=window.RubupDemoWallet;
- if(!tg?.initData)throw Error("Для Арены откройте приложение через Telegram");
- const key="arena-training:"+tg.initDataUnsafe?.user?.id;
- const saved=JSON.parse(localStorage.getItem(key)||"{}");
- if(action==="bet"&&!gift&&stake>wallet.balance())throw Error("Недостаточно средств");
- if(action==="bet"&&pool===saved.pool)throw Error("Вы уже участвуете");
- const op=saved.op||crypto.randomUUID();
- if(action==="bet")localStorage.setItem(key,JSON.stringify({...saved,op,stake,gift,target:pool}));
- const r=await fetch("/bapi/arena",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg.initData,op,stake,pool,action,ack:saved.ack}),signal:AbortSignal.timeout(6000)});
- const data=await r.json();
- if(!r.ok||data.error)throw Error(data.error||"Перезапустите приложение");
- const local=JSON.parse(localStorage.getItem(key)||"{}");
- if(data.me.amount>0&&local.target===data.pool.id&&local.pool!==data.pool.id){
-    local.pool=data.pool.id;
-    if(!local.gift)wallet.debit(data.me.amount);
-    parent.postMessage({type:"training:round"},location.origin);
+// A distinct id per click, reused only to resolve an interrupted request.
+(function(){
+ let queue=Promise.resolve();
+ window.trainingArena=function(action,stake,pool,gift=false){
+   const next=queue.then(()=>exchange(action,stake,pool,gift));
+   queue=next.catch(()=>{});
+   return next;
+ };
+ async function exchange(action,stake,pool,gift){
+   const tg=parent.Telegram?.WebApp, wallet=window.RubupDemoWallet;
+   if(!tg?.initData)throw Error("Для Арены откройте приложение через Telegram");
+   const key="arena-training:"+tg.initDataUnsafe?.user?.id;
+   const local=JSON.parse(localStorage.getItem(key)||"{}");
+   const save=()=>localStorage.setItem(key,JSON.stringify(local));
+   if(action==="bet"){
+     if(local.pending)throw Error("Проверяем предыдущую ставку");
+     if(!gift&&stake>wallet.balance())throw Error("Недостаточно средств");
+     local.pending={op:crypto.randomUUID(),pool,stake,gift};
+     save();
+   }
+   const item=local.pending;
+   const r=await fetch("/bapi/arena",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({initData:tg.initData,op:item?.op,stake,pool,action,gift,ack:local.ack}),
+      signal:AbortSignal.timeout(6000)});
+   const data=await r.json();
+   if(!r.ok||data.error){
+     if(r.ok&&data.error){delete local.pending;save()}
+     throw Error(data.error||"Перезапустите приложение");
+   }
+   if(item){
+     if(item.pool===data.pool.id&&data.me.confirmed===item.stake){
+       if(!item.gift&&!wallet.debit(item.stake))throw Error("Недостаточно средств");
+       local.pool=item.pool;local.gift=item.gift;
+       parent.postMessage({type:"training:round"},location.origin);
+     }
+     delete local.pending;
+     save();
+   }
+   if(data.payment&&local.ack!==data.payment.id){
+     if(!local.gift&&local.pool===data.payment.id)wallet.credit(data.payment.amount);
+     local.ack=data.payment.id;save();
+   }
+   return data;
  }
- if(data.payment&&local.ack!==data.payment.id){
-   if(!local.gift&&local.pool===data.payment.id)wallet.credit(data.payment.amount);
-   local.ack=data.payment.id;
- }
- localStorage.setItem(key,JSON.stringify(local));
- return data;
-};
+})();

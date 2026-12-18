@@ -1,49 +1,65 @@
+// One acknowledgement per Mini App launch, independent of past /start messages.
 export async function trainingAccess(){
  const tg=window.Telegram?.WebApp;
  const initData=tg?.initData;
- const guestNotice="Это тренировка. Нельзя вывести TON, деньги или получить настоящие NFT и подарки. Не отправляйте деньги.\n\nBu trening rejimi. Pul, NFT va sovg‘alarni chiqarib bo‘lmaydi. To‘liq o‘qib chiqdingizmi?";
- async function request(accept=false){
-   if(!initData){
-     try{
-       const settings=await (await fetch("/bapi/config",{cache:"no-store"})).json();
-       if(settings.requiresTelegram)return {error:"expired"};
-     }catch{return {error:"server"}}
-     return accept||sessionStorage.trainingAccepted?{ok:true}:{error:"consent",notice:guestNotice};
-   }
+ const uz=tg?.initDataUnsafe?.user?.language_code==="uz"||navigator.language.startsWith("uz");
+ const dialog=document.createElement("dialog");
+ dialog.id="training-access";
+ dialog.setAttribute("aria-labelledby","training-title");
+ dialog.style.cssText="margin:auto;width:min(90vw,400px);max-height:84dvh;overflow:auto;box-sizing:border-box;border:1px solid #454963;padding:24px;border-radius:26px;color:#fff;background:linear-gradient(165deg,#2b3157,#1c1f32 58%);font:15px/1.5 system-ui";
+ dialog.addEventListener("cancel",e=>e.preventDefault());
+ document.body.append(dialog);
+ const copy=uz?[
+   "Trening rejimi","Balans va sovg‘alar faqat mashq uchun. Bu yerda pul yoki TON chiqarib, haqiqiy NFT yoki Telegram sovg‘asi olib bo‘lmaydi.",
+   "Haqiqiy pul yubormang. O‘yindagi faolligingiz qisqartirilgan ism bilan ko‘rinadi.",
+   "To‘liq o‘qib chiqdingizmi?","Ha, o‘qidim"
+ ]:[
+   "Тренировочный режим","Баланс и подарки доступны только для тренировки. Вывести деньги или TON, получить настоящие NFT или подарки Telegram нельзя.",
+   "Не отправляйте деньги. Другие участники видят вашу активность под сокращённым именем.",
+   "Вы прочитали условия?","Да, прочитал"
+ ];
+ async function request(){
    try{
-     const response=await fetch("/bapi/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData,accept,refresh:true}),signal:AbortSignal.timeout(16000)});
+     if(!initData){
+       const response=await fetch("/bapi/config",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+       if(!response.ok)throw Error();
+       return (await response.json()).requiresTelegram?{error:"expired"}:{ok:true};
+     }
+     const response=await fetch("/bapi/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData,accept:true,refresh:true}),signal:AbortSignal.timeout(20000)});
      if(response.status===401)return {error:"expired"};
      return await response.json();
    }catch{return {error:"server"}}
  }
- const dialog=document.createElement("dialog");
- dialog.id="training-access";
- dialog.style.cssText="margin:auto;width:min(90vw,410px);max-height:85dvh;overflow:auto;border:1px solid #454963;padding:24px;border-radius:24px;color:#fff;background:#1c1f32;font:15px/1.5 system-ui";
- dialog.addEventListener("cancel",e=>e.preventDefault());
- document.body.append(dialog);
- let gate=await request();
+ let gate={error:"consent"};
  while(!gate.ok){
+   const intro=gate.error==="consent";
    dialog.replaceChildren();
-   const h=document.createElement("h2"),p=document.createElement("p");
-   h.textContent="RubUP · Training";
-   p.style.cssText="white-space:pre-line;margin:16px 0;color:#d6d9ef";
-   p.textContent=gate.notice||(gate.missing?"Подпишитесь на каналы и нажмите «Проверить».":gate.error==="expired"?"Откройте Mini App заново через Telegram.":"Не удалось проверить доступ. Попробуйте ещё раз.");
-   dialog.append(h,p);
-   for(const name of gate.missing||[]){
-     const a=document.createElement("a"); a.href="https://t.me/"+name;a.textContent="@"+name;
-     a.target="_blank";a.rel="noopener";a.style.cssText="display:block;color:#adbaff;padding:9px";
-     if(tg?.openTelegramLink)a.onclick=e=>{e.preventDefault();tg.openTelegramLink(a.href)};
-     dialog.append(a);
+   function line(tag,text,css){
+     const el=document.createElement(tag);el.textContent=text;el.style.cssText=css;
+     dialog.append(el);return el;
    }
-   const btn=document.createElement("button");
-   btn.textContent=gate.notice?"Ha, o‘qidim / Да, прочитал":"Tekshirish / Проверить";
-   btn.style.cssText="font:inherit;width:100%;color:white;background:#6764fa;border:0;border-radius:22px;padding:13px;margin-top:12px";
-   dialog.append(btn);
+   line("div","RubUP","color:#ffda66;font-weight:900;font-size:17px");
+   line("h2",copy[0],"font-size:22px;line-height:1.2;margin:10px 0 16px").id="training-title";
+   if(intro){
+     line("p",copy[1],"color:#eef0ff;margin:0 0 12px");
+     line("p",copy[2],"color:#c7cde6;margin:0 0 16px");
+     line("strong",copy[3],"display:block");
+   }else{
+     const message=gate.missing?(uz?"Kanallarga obuna bo‘ling.":"Подпишитесь на каналы и нажмите «Проверить»."):
+       gate.error==="expired"?(uz?"Ilovani Telegram orqali qayta oching.":"Откройте приложение заново через Telegram."):
+       (uz?"Tekshirib bo‘lmadi. Qayta urinib ko‘ring.":"Не удалось проверить доступ. Попробуйте ещё раз.");
+     line("p",message,"margin:8px 0");
+   }
+   for(const name of gate.missing||[]){
+     const a=line("a","@"+name,"display:block;color:#adbaff;padding:9px");
+     a.href="https://t.me/"+name;a.target="_blank";a.rel="noopener";
+     if(tg?.openTelegramLink)a.onclick=e=>{e.preventDefault();tg.openTelegramLink(a.href)};
+   }
+   const btn=line("button",intro?copy[4]:(uz?"Tekshirish":"Проверить"),"font:inherit;font-weight:700;width:100%;color:white;background:linear-gradient(125deg,#537bff,#8658fa);border:0;border-radius:22px;padding:13px;margin-top:15px;cursor:pointer");
    if(!dialog.open)dialog.showModal();
    await new Promise(resolve=>btn.onclick=resolve);
-   btn.disabled=true;
-   if(!initData)sessionStorage.trainingAccepted="yes";
-   gate=await request(gate.error==="consent");
+   btn.disabled=true;btn.textContent=uz?"Tekshirilmoqda…":"Проверяем…";
+   gate=await request();
  }
  dialog.close();dialog.remove();
 }
