@@ -61,14 +61,29 @@ export function mountMiniPresence() {
 function d(){if(!f())return Promise.resolve();if(r)return r;clearTimeout(c),c=0;const e=new AbortController;g=e;const n=setTimeout(()=>e.abort("timeout"),5e3);return r=(async()=>{try{const o=await fetch("/api/online",{method:"GET",credentials:"omit",cache:"no-store",headers:{Accept:"application/json"},signal:e.signal});if(o.status===503&&(o.headers.get("X-Rubup-Queue")==="1"||(await o.json().catch(()=>null))?.queue==="ADMIT1102"))return;if(!o.ok)throw Error("Presence unavailable");const a=await o.json();if(!a||typeof a!="object"||Array.isArray(a))throw Error("Invalid presence");const h=Object.create(null);for(const y of new Set(Object.values(w))){const m=a[y];h[y]=Number.isSafeInteger(m)&&m>=0?m:0}e.signal.aborted||(i=h,v())}catch{e.signal.reason!=="hidden"&&(i=Object.create(null),v())}finally{clearTimeout(n),r=null,g=null,f()&&(c=setTimeout(d,l?0:quietPoll(25e3)),l=!1)}})(),r}t(d,"refresh");function P(){f()?r?l=!0:d():(clearTimeout(c),c=0,l=!1,g?.abort("hidden"))}t(P,"visibility");export function onlineReady(){if(globalThis.RUBUP_TRAINING)return bindTraining();return b?r||Promise.resolve():(b=!0,typeof document<"u"&&document.addEventListener("visibilitychange",P),typeof window<"u"&&addEventListener("rubup:awake",()=>{f()&&!r&&d()}),d())}t(onlineReady,"onlineReady");
 
 const gameNames={rocket:"Ракетка",arena:"Арена",upgrade:"Апгрейд",giftstorm:"Gift Storm",cases:"Кейсы","case-battle":"Кейс-батл",cow:"Коровка",reys:"Рейс",manor:"Особняк",mines:"Мины",blackjack:"Блэкджек",plinko:"Plinko",merge:"Gift Merge"};
+let polling=false,lastSeen=0;
 let botOnline=0, roster=[], heartbeat, sequence=0, actionTime=0, activityGame="";
 const gameNow=()=>location.hash.match(/^#\/(?:game\/)?([a-z-]+)/)?.[1]||"";
+export function playerFace(member){
+  const face=document.createElement("span");
+  face.className="live-avatar";
+  face.setAttribute("aria-hidden","true");
+  face.textContent=Array.from(member.name||"•")[0].toUpperCase();
+  if(/^\/bapi\/avatar\/[a-f0-9]{36}$/.test(member.avatar)){
+    const image=new Image();
+    image.alt="";image.decoding="async";
+    image.onerror=()=>image.remove();
+    image.src=member.avatar;
+    face.append(image);
+  }
+  return face;
+}
 function showRoster(){
   const game=gameNow();
   for(const root of document.querySelectorAll("[data-bot-live]")){
     const local=root.hasAttribute("data-local");
     const list=roster.filter(row=>!local||row.game===game).slice(0,16);
-    const sig=JSON.stringify(list.map(p=>[p.key,p.game,p.me]));
+    const sig=JSON.stringify(list.map(p=>[p.key,p.game,p.me,p.avatar,p.name]));
     if(root.dataset.sig===sig)continue;
     root.dataset.sig=sig;
     root.hidden=!list.length;
@@ -80,6 +95,7 @@ function showRoster(){
       const el=document.createElement("a");
       el.href=p.me?"#/profile":"#/player/"+p.key;
       el.textContent=(p.me?"Вы":p.name)+" · "+gameNames[p.game];
+      el.prepend(playerFace(p));
       el.title="Недавняя активность в игре";
       root.append(el);
     }
@@ -87,21 +103,23 @@ function showRoster(){
 }
 export const activePlayer = id=>roster.find(p=>p.key===id);
 async function pulse(hidden=false) {
+  polling=true;
   const seq=++sequence, game=gameNow(), initData=window.Telegram?.WebApp?.initData;
   const action=!!actionTime && activityGame===game && Date.now()-actionTime<8000;
   if(action)actionTime=0;
   try{
     if(!initData)throw Error();
-    const res=await fetch("/bapi/presence",{method:"POST",keepalive:hidden,cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({initData,game,hidden,action}),signal:AbortSignal.timeout(4800)});
+    const res=await fetch("/bapi/presence",{method:"POST",keepalive:hidden,cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({initData,game,hidden,action}),signal:AbortSignal.timeout(4500)});
     if(!res.ok)throw Error();
     const a=await res.json();if(seq!==sequence)return;
-    botOnline=a.online; roster=a.players;
+    lastSeen=Date.now();botOnline=a.online;roster=a.players;
     i=Object.create(null);
     for(const [game,n] of Object.entries(a.counts)) if(w[game]) i[w[game]]=n;
   }catch{
     if(seq!==sequence)return;
+    if(Date.now()-lastSeen<6500)return;
     botOnline=0;roster=[];i=Object.create(null)
-  }
+  }finally{if(seq===sequence)polling=false}
   v();showRoster();
 }
 function activity(){
@@ -124,7 +142,7 @@ function bindTraining(){
   new MutationObserver(entries=>{
     if(entries.some(e=>[...e.addedNodes].some(n=>n.nodeType===1&&(n.matches("[data-bot-live], [data-online-game]")||n.querySelector("[data-bot-live],[data-online-game]"))))) {v();showRoster();}
   }).observe(document.body,{childList:true,subtree:true});
-  setInterval(()=>{if(!document.hidden)pulse()},5500);
+  setInterval(()=>{if(!document.hidden&&!polling)pulse()},2000);
   return pulse(document.hidden);
 }
 window.addEventListener("storage",event=>{

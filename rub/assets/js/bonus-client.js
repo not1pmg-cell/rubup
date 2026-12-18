@@ -21,13 +21,13 @@ async function config() {
   useTrainingRate(settings.ton_rate);
 }
 
-async function claim() {
+export async function claim() {
   if (!tg?.initData) return config();
   const acc = await import("./demo-account.js");
   await acc.load();
   const balance = acc.wallet.get();
   const r = await fetch("/bapi/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData: tg.initData, start, balance }) });
-  if (!r.ok) return config();
+  if (!r.ok) throw Error("claim");
   const d = await r.json();
   const rate = Number(d.ton_rate);
   if (!Number.isFinite(rate) || rate <= 0) return;

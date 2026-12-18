@@ -4,7 +4,7 @@ var Le=Object.defineProperty;var i=(e,r)=>Le(e,"name",{value:r,configurable:!0})
     ${$e({id:"hm-live-h",tag:"h2"})}
     <div class="lw__viewport"><ul class="lw__track list-reset" role="list" data-ticker>${a.tickerList.map(N)}</ul></div>
   </section>`}i(de,"tickerSection");function me(){const e=globalThis.RUBUP_TRAINING||innerWidth<1024,r=a.games.filter(n=>!Fe.includes(n.id)||n.id==="giftstorm"&&!Z.has("giftstorm")).map(n=>n.id==="scratch"?se:n);if(r.some(n=>n.id==="case-battle")||r.push(se),e){const n=i(s=>{const t=oe.indexOf(s.id);return t<0?oe.length:t},"rank");r.sort((s,t)=>n(s)-n(t))}return S`<section class="hm-games" aria-labelledby="hm-orig-h">
-    <div class="hm-head"><h2 class="hm-head__t" id="hm-orig-h">Игры</h2></div>
+    <div class="hm-head"><h2 class="hm-head__t" id="hm-orig-h">Игры</h2>${globalThis.RUBUP_TRAINING?S`<a href="#/tournaments" style="margin-left:auto;background:#303559;border:1px solid #464f80;color:#eeeefe;text-decoration:none;font-size:14px;font-weight:700;border-radius:20px;padding:7px 14px">🏆 Турнир</a>`:""}</div>
     <div class="hm-games__grid">${Te(r,{wide:Ue,label:"Игры RubUP",order:e?"keep":"rec"})}</div>
   </section>`}i(me,"gamesSection");const fe=S`<h1 class="sr-only" id="page-title" tabindex="-1">RubUP: игры и подарки Telegram</h1>`;function ut(){return S`<div class="hm">${fe}${rt()}${de()}${me()}</div>`}i(ut,"view");function dt(){return S`<div class="hm hm--skel" aria-busy="true">${fe}
     <div class="hm-promo hm-promo--skel skel" aria-hidden="true"></div>

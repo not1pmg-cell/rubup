@@ -1,6 +1,5 @@
 const number=new Intl.NumberFormat("ru-RU");
 export function renderDeposit(root,ctx){
- const tab=ctx.params?.tab||ctx.query?.tab;
  const sheet=!!ctx.depositSheet;
  const view=document.createElement("section");
  view.className="practice-deposit";
@@ -9,9 +8,13 @@ export function renderDeposit(root,ctx){
  .ds-content .practice-deposit{padding:4px 0 14px}
  .practice-deposit h1{font:800 24px/1.2 system-ui;margin:0 0 16px}
  .practice-deposit p{margin:8px 0;color:#bac2de;font-size:14px}
- .practice-deposit form{display:grid;gap:14px;background:#212740;border:1px solid #353e60;padding:18px;border-radius:24px}
- .practice-deposit .td-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
- .practice-deposit .td-rate{background:#3e4169;color:#dce0ff;padding:4px 12px;border-radius:18px}
+ .practice-deposit form{display:grid;gap:10px;background:#212740;border:1px solid #353e60;padding:16px;border-radius:24px}
+ .practice-deposit .td-head{font-weight:700}
+ .practice-deposit .td-methods{display:flex;gap:6px;background:#161b30;padding:4px;border-radius:18px}
+ .practice-deposit .td-methods button{display:flex;align-items:center;justify-content:center;gap:7px;background:transparent;padding:9px 4px}
+ .practice-deposit .td-methods svg{width:20px;height:20px}
+ .practice-deposit [role=status]:empty{display:none}
+ .practice-deposit .td-rate{font-size:14px;color:#b7c3ff;margin-top:2px}
  .practice-deposit .td-row{display:flex;align-items:center;background:#171b30;border-radius:15px;border:1px solid #444e75;padding:0 14px;gap:10px}
  .practice-deposit .td-row:focus-within{border-color:#8b87ff}
  .practice-deposit input{min-width:0;width:100%;font:700 22px/1.3 system-ui;color:#fff;background:none;border:none;padding:12px 0;outline:none}
@@ -26,15 +29,19 @@ export function renderDeposit(root,ctx){
  .practice-deposit [hidden]{display:none!important}
  </style>
  ${sheet?"":'<h1 id="page-title">Пополнить баланс</h1>'}
- ${tab==="withdraw"?'<p>Вывод недоступен в тренировочном режиме.</p>':""}
  <form>
-   <div class="td-head"><strong>Тренировочный депозит</strong><span class="td-rate">×100</span></div>
+   <div class="td-head">Тренировочный депозит</div>
+   <div class="td-methods" role="group" aria-label="Валюта">
+     <button type="button" data-currency="TON"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#26a5f5"/><path d="M5 7H19L12 19Z M12 7V19" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>TON</button>
+     <button type="button" data-currency="STARS"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffca46" d="M12 1 15.4 8 23 9.1 17.5 14.5 18.8 22 12 18.4 5.2 22 6.5 14.5 1 9.1 8.6 8Z"/></svg>Stars</button>
+   </div>
+   <div class="td-rate"></div>
    <div><label for="td-amount">Сумма для тренировки</label>
-    <div class="td-row"><input id="td-amount" type="number" inputmode="numeric" step="1" min="1" max="10000" required value="1"><b>TON</b></div>
+    <div class="td-row"><input id="td-amount" type="text" inputmode="decimal" maxlength="12" autocomplete="off" required value="1"><b>TON</b></div>
    </div>
    <div class="td-presets">${[1,2,5,10].map(n=>`<button type="button" data-value="${n}">${n}</button>`).join("")}</div>
    <div>К зачислению<br><output for="td-amount"></output>
-   <p>Бесплатно. После одобрения администратором откройте приложение заново. Не отправляйте деньги. Вывод недоступен.</p></div>
+   <p>Бесплатная тренировка. Не переводите деньги или Stars.</p></div>
    <div role="status" aria-live="polite"></div>
    <button type="submit" disabled>Отправить заявку</button>
    <button type="button" data-refresh hidden>Проверить статус</button>
@@ -43,10 +50,28 @@ export function renderDeposit(root,ctx){
  root.replaceChildren(view);
  const el=s=>view.querySelector(s),form=el("form"),amount=el("input"),submit=el("[type=submit]"),refresh=el("[data-refresh]"),status=el("[role=status]");
  const presets=[...view.querySelectorAll("[data-value]")];
- let busy=false,locked=false,enabled=false;
+ const methods=[...view.querySelectorAll("[data-currency]")];
+ const values={TON:[1,2,5,10],STARS:[50,100,250,500]};
+ let currency="TON",rates={TON:{units:1,credit:10,step:0.001,max:10000},STARS:{units:100,credit:15,step:1,max:1000000}};
+ let timer,busy=false,locked=false,enabled=false,pending;
+ function units(){
+   const raw=amount.value.trim().replace(",",".");
+   if(!(currency==="TON"?/^\d+(?:\.\d{1,3})?$/:/^\d+$/).test(raw))return NaN;
+   return Number(raw);
+ }
  function update(){
-   const n=amount.valueAsNumber,ok=Number.isSafeInteger(n)&&n>0&&n<=10000;
-   el("output").textContent=ok?number.format(n*100)+" TON":"От 1 до 10 000 TON";
+   const n=units(),rate=rates[currency],ok=n>=rate.step&&n<=rate.max;
+   const unit=currency==="TON"?"TON":"Stars";
+   amount.inputMode=currency==="TON"?"decimal":"numeric";
+   el(".td-row b").textContent=unit;
+   el(".td-rate").textContent=locked&&!pending.currency?"Заявка по прежнему курсу":rate.units+" "+unit+" = "+rate.credit+" тренировочных TON";
+   const credit=locked?pending.credit:Math.round(n*rate.credit*1000/rate.units)/1000;
+   el("output").textContent=ok?number.format(credit)+" TON":"От "+number.format(rate.step)+" до "+number.format(rate.max)+" "+unit;
+   for(const btn of methods){
+     btn.disabled=busy||locked;
+     btn.setAttribute("aria-pressed",String(btn.dataset.currency===currency));
+   }
+   presets.forEach((btn,i)=>{btn.textContent=btn.dataset.value=String(values[currency][i])});
    submit.disabled=busy||locked||!ok||!enabled;
    refresh.disabled=busy;
    amount.disabled=busy||locked;
@@ -55,27 +80,39 @@ export function renderDeposit(root,ctx){
    }
  }
  async function sync(action){
-   if(busy)return;
+   if(busy)return;clearTimeout(timer);
    const initData=window.Telegram?.WebApp?.initData;
    if(!initData){status.textContent="Откройте Mini App в Telegram, чтобы отправить заявку.";update();return}
    busy=true;update();
    try{
      const result=await fetch("/bapi/training-deposit",{method:"POST",headers:{"Content-Type":"application/json"},
-       body:JSON.stringify({initData,action,units:amount.valueAsNumber}),signal:AbortSignal.timeout(12000)});
+       body:JSON.stringify({initData,action,currency,units:units()}),signal:AbortSignal.timeout(12000)});
      if(!result.ok)throw Error();
      const data=await result.json(),req=data.request;
-     enabled=data.enabled;locked=req?.status==="pending"||req?.status==="approved";
-     if(locked)amount.value=req.units;
+     rates=data.rates||rates;pending=req;enabled=data.enabled;locked=req?.status==="pending"||req?.status==="approved";
+     if(locked){currency=req.currency||"TON";amount.value=req.units}
+     if(req?.status==="approved"){
+       const client=await import("../bonus-client.js?h=train4");
+       await client.claim();
+       locked=false;req.status="claimed";
+     }
      status.textContent=!enabled?"Заявки временно недоступны.":({
        pending:"Заявка принята. Ожидаем решения администратора.",
-       approved:"Одобрено. Закройте Mini App и откройте снова для зачисления.",
+       approved:"Одобрено. Зачисляем на баланс…",
        declined:"Последняя заявка отклонена. Можно отправить новую.",
        claimed:"Последнее пополнение · "+number.format(req?.credit||0)+" тренировочных TON"
      }[req?.status]||"");
      refresh.hidden=enabled&&!locked;submit.hidden=locked;
    }catch{status.textContent="Проверьте статус заявки перед повторной отправкой.";enabled=false;refresh.hidden=false}
-   finally{busy=false;update()}
+   finally{
+     busy=false;update();
+     if(locked)timer=setTimeout(()=>{if(view.isConnected)sync("status")},4500);
+   }
  }
+ for(const btn of methods)btn.onclick=()=>{
+   if(currency===btn.dataset.currency)return;
+   currency=btn.dataset.currency;amount.value=rates[currency].units;update();
+ };
  for(const btn of presets)btn.onclick=()=>{amount.value=btn.dataset.value;update()};
  amount.oninput=update;
  form.onsubmit=e=>{e.preventDefault();if(!submit.disabled)sync("request")};

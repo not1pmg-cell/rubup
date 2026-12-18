@@ -11,11 +11,11 @@ export async function trainingAccess(){
  document.body.append(dialog);
  const copy=uz?[
    "Trening rejimi","Balans va sovg‘alar faqat mashq uchun. Bu yerda pul yoki TON chiqarib, haqiqiy NFT yoki Telegram sovg‘asi olib bo‘lmaydi.",
-   "Haqiqiy pul yubormang. O‘yindagi faolligingiz qisqartirilgan ism bilan ko‘rinadi.",
+   "Haqiqiy pul yubormang. O‘yindagi faolligingiz, qisqartirilgan ismingiz va mavjud Telegram profil rasmingiz boshqa ishtirokchilarga ko‘rinadi.",
    "To‘liq o‘qib chiqdingizmi?","Ha, o‘qidim"
  ]:[
    "Тренировочный режим","Баланс и подарки доступны только для тренировки. Вывести деньги или TON, получить настоящие NFT или подарки Telegram нельзя.",
-   "Не отправляйте деньги. Другие участники видят вашу активность под сокращённым именем.",
+   "Не отправляйте деньги. Другие участники видят вашу активность, сокращённое имя и доступное фото профиля Telegram.",
    "Вы прочитали условия?","Да, прочитал"
  ];
  async function request(){
@@ -25,7 +25,7 @@ export async function trainingAccess(){
        if(!response.ok)throw Error();
        return (await response.json()).requiresTelegram?{error:"expired"}:{ok:true};
      }
-     const response=await fetch("/bapi/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData,accept:true,refresh:true}),signal:AbortSignal.timeout(20000)});
+     const response=await fetch("/bapi/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData,accept:true,photos:true,refresh:true}),signal:AbortSignal.timeout(20000)});
      if(response.status===401)return {error:"expired"};
      return await response.json();
    }catch{return {error:"server"}}

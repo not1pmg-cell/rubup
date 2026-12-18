@@ -21,71 +21,123 @@ async function missingImage(file) {
   return "https://api.changes.tg/model/"+model.map(encodeURIComponent).join("/")+".png?size="+(match[1]==="models"?512:256);
 }
 
-// Only dated, positive quotes for the exact collection and model may be used.
-function daily(data, now=Date.now()) {
-  const labels = data.fields || [];
-  const rows = new Map();
-  const norm = new Map();
-  for(const [name,model] of lookup.values()) {
-    const key=slug(name);
-    if(!norm.has(key)) norm.set(key,new Map());
-    norm.get(key).set(slug(model),[name,model]);
-  }
-  function add(collection, model, point) {
-    if (!point) return;
-    const obj = Array.isArray(point) ? Object.fromEntries(labels.map((k,i)=>[k,point[i]])) : point;
-    const date=String(obj.date || (Array.isArray(point)?point[0]:""));
-    const at=Date.parse(date+"T00:00:00Z"),value=Number(obj.floor_gram ?? obj.floor_ton ?? (Array.isArray(point)?point[1]:null));
-    if(!Number.isFinite(at)||at>now||now-at>48*3600e3||!(value>0&&value<1e7)||obj.thin) return;
-    const names=norm.get(slug(collection))?.get(slug(model));
-    if(!names) return;
-    const key=names.join("/");
-    if(!rows.has(key)||at>rows.get(key).at) rows.set(key,{names,at,value});
-  }
-  function visit(node,collection="",model="",depth=0) {
-    if (!node || typeof node!=="object" || depth>6) return;
-    if (Array.isArray(node)) {
-      for(const v of node) if(Array.isArray(v)&&labels.includes("collection_slug")){
-        const obj=Object.fromEntries(labels.map((k,i)=>[k,v[i]]));add(obj.collection_slug,obj.model,obj);
-      }else if(Array.isArray(v)) add(collection,model,v);
-      else visit(v,collection,model,depth+1);
-      return;
-    }
-    collection=node.collection_slug||node.collection||node.gift||collection;
-    model=node.model||node.model_name||model;
-    if(node.date) add(collection,model,node);
-    if(node.days) { visit(node.days,collection,node.model||node.name||model,depth+1); return; }
-    for (const [key,v] of Object.entries(node)) {
-      if(!v||typeof v!=="object"||key==="fields") continue;
-      if (["collections","models","data","points","items"].includes(key)) visit(v,collection,model,depth+1);
-      else if(norm.has(slug(key))) visit(v,key,"",depth+1);
-      else visit(v,collection,key,depth+1);
-    }
-  }
-  visit(data);
-  const list=[...rows.values()].filter(x=>x.at>snapshot.at*1000);
-  if(!list.length) return null;
-  const at=Math.max(...list.map(v=>v.at)), m=Object.create(null);
-  for (const v of list) if(v.at===at) (m[v.names[0]]??=Object.create(null))[v.names[1]]=[v.value];
-  return {at:at/1000,m,src:"TG Gifts"};
+// Match both parts of the model identity. Never use a collection floor for an individual model.
+const catalog=new Map();
+function modelIndex(){
+ if(!catalog.size)for(const [key,[collection,model]] of lookup){
+   const [id,code]=key.split("/");
+   const dict=catalog.get(slug(id))||new Map();
+   catalog.set(slug(id),dict);catalog.set(slug(collection),dict);
+   dict.set(slug(model),[collection,model]);dict.set(slug(code),[collection,model]);
+ }
+ return catalog;
 }
-let next=0, current={at:snapshot.at,m:snapshot.m,src:"Portals + MRKT"}, checking;
-async function market(rate) {
-  await ready;
-  if (Date.now()>=next && !checking) {
-    next=Date.now()+3600e3;
-    checking=fetch("https://tggifts.com/data/models-daily.json",{headers:{"User-Agent":"RubUpTraining/1.0"},signal:AbortSignal.timeout(18000)})
-      .then(async res=>{
-        if(!res.ok) throw Error("no data");
-        const fresh=daily(await res.json());
-        if(fresh&&fresh.at>current.at) current=fresh;
-      }).catch(()=>{ next=Date.now()+15*60e3; }).finally(()=>{checking=null});
-  }
-  if(checking) await Promise.race([checking,new Promise(r=>setTimeout(r,1300))]);
-  const merged=Object.fromEntries(Object.entries(snapshot.m).map(([k,v])=>[k,{...Object.fromEntries(Object.entries(v).map(([name,quote])=>[name,[quote[0],quote[1],"archive"]])),...current.m[k]}]));
-  return {...current,m:{...current.m,...merged},archiveAt:snapshot.at,rate,training:true};
+const backup=require("./market-floors.json");
+const DAY=86400000;
+function daily(data,now=Date.now()){
+ const earliest=new Date(now-2*DAY).toISOString().slice(0,10);
+ const index=modelIndex(), rows=new Map(), labels=Array.isArray(data.fields)?data.fields:[];
+ function add(collection,model,point){
+   const names=index.get(slug(collection))?.get(slug(model));
+   if(!names)return;
+   const obj=Array.isArray(point)?Object.fromEntries(labels.map((k,i)=>[k,point[i]])):point;
+   const date=obj.date||obj.day||(Array.isArray(point)&&point[0]);
+   const at=Date.parse(date+"T00:00:00Z");
+   const value=Number(obj.floor_gram??obj.floor_ton??obj.floor??(!labels.length&&Array.isArray(point)?point[1]:null));
+   if(!Number.isFinite(at)||at>now||now-at>2*DAY||!(value>0&&value<1e7)||obj.thin||/timed|auction/i.test(obj.price_kind||""))return;
+   const key=names.join("/");
+   if(!rows.has(key)||at>rows.get(key).at)rows.set(key,{names,at,value});
+ }
+ function visit(node,collection="",model="",depth=0){
+   if(!node||typeof node!=="object"||depth>8||node.thin===true)return;
+   if(Array.isArray(node)){
+     for(const v of node){
+       if(Array.isArray(v)&&typeof v[0]==="string"&&/^\d{4}-\d\d-\d\d$/.test(v[0])&&!labels.includes("collection_slug")){
+         if(v[0]>=earliest)add(collection,model,v);
+       }else if(Array.isArray(v)&&labels.includes("collection_slug")){
+         visit(Object.fromEntries(labels.map((k,i)=>[k,v[i]])),collection,model,depth+1);
+       }else visit(v,collection,model,depth+1);
+     }
+     return;
+   }
+   collection=node.collection_slug||node.collection||node.gift||(index.has(slug(node.slug))?node.slug:collection);
+   model=node.model||node.model_name||node.model_slug||model;
+   if(!model&&index.get(slug(collection))?.has(slug(node.name)))model=node.name;
+   if(node.date||node.day)add(collection,model,node);
+   for(const [key,v] of Object.entries(node)){
+     if(!v||typeof v!=="object"||key==="fields")continue;
+     if(index.get(slug(collection))?.has(slug(key)))visit(v,collection,key,depth+1);
+     else if(index.has(slug(key)))visit(v,key,"",depth+1);
+     else visit(v,collection,model,depth+1);
+   }
+ }
+ visit(data);
+ return [...rows.values()];
 }
-module.exports={market,missingImage,daily};
+const latest=new Map();
+function merge(rows){
+ for(const row of rows){
+   const key=row.names.join("/");
+   if(!latest.has(key)||latest.get(key).at<=row.at)latest.set(key,row);
+ }
+}
+let next=0,checking,loaded=false;
+let stars={},starsAt=0,starJob,nextStars=0;
+function standardPrices(gifts){
+ const result={};
+ for(const gift of gifts||[]){
+   if(/^\d{10,24}$/.test(gift.id)&&Number.isSafeInteger(gift.star_count)&&gift.star_count>0)result[gift.id]=gift.star_count;
+ }
+ return result;
+}
+async function market(rate,telegram){
+ await ready;
+ const now=Date.now();
+ if(!loaded){
+   loaded=true;
+   const at=Date.parse(backup.date+"T00:00:00Z"), index=modelIndex();
+   for(const [key,models] of Object.entries(backup.models)){
+     for(const [name,value] of Object.entries(models)){
+       const names=index.get(slug(key))?.get(slug(name));
+       if(names&&Number.isFinite(value)&&value>0)merge([{names,at,value}]);
+     }
+   }
+ }
+ if(now>=next&&!checking){
+   next=now+3600e3;
+   checking=fetch("https://tggifts.com/data/models-daily.json",{headers:{"User-Agent":"RubUpTraining/1.1"},signal:AbortSignal.timeout(20000)})
+     .then(async res=>{
+       if(!res.ok)throw Error("unavailable");
+       const rows=daily(await res.json());
+       if(!rows.length)throw Error("no current prices");
+       merge(rows);
+     }).catch(()=>{next=Date.now()+15*60e3}).finally(()=>{checking=null});
+ }
+ if(telegram&&now>=nextStars&&!starJob){
+   nextStars=now+3600e3;
+   starJob=telegram("getAvailableGifts",{}).then(res=>{
+     const found=standardPrices(res?.result?.gifts);
+     if(!res?.ok||!Object.keys(found).length)throw Error("unavailable");
+     stars=found;starsAt=Math.floor(Date.now()/1000);
+   }).catch(()=>{nextStars=Date.now()+15*60e3}).finally(()=>{starJob=null});
+ }
+ if(checking||starJob)await Promise.race([Promise.all([checking,starJob]),new Promise(r=>setTimeout(r,1300))]);
+ const m=Object.create(null);
+ for(const [name,models] of Object.entries(snapshot.m)){
+   const date=snapshot.t?.[name]||snapshot.at;
+   const items=m[name]=Object.create(null);
+   for(const [model,quote] of Object.entries(models))if(quote[0]>0)items[model]=[quote[0],quote[1],"archive",date,"Portals + MRKT"];
+ }
+ let at=snapshot.at,updated=0;
+ for(const {names:[collection,name],at:ms,value} of latest.values()){
+   const stamp=ms/1000,models=m[collection]??=Object.create(null);
+   if(stamp<(models[name]?.[3]||0)||ms>now)continue;
+   models[name]=[value,null,now-ms>2*DAY?"archive":"floor",stamp,"TG Gifts"];
+   at=Math.max(at,stamp);updated++;
+ }
+ return {at,m,src:updated?"TG Gifts":"Portals + MRKT",updated,stars,starsAt,archiveAt:snapshot.at,rate,training:true};
+}
+module.exports={market,missingImage,daily,standardPrices,ready};
 
 // Resolve only URLs derived from the bundled model index. Do not forward cookies or user data.
 const previews=new Map(), requests=new Map();
@@ -119,3 +171,25 @@ async function preview(url){
   requests.set(url,job);return job;
 }
 module.exports.preview=preview;
+
+const collections=new Map();
+function collectionPreview(file){
+ const key=/^assets\/nft\/models(?:-sm)?\/([A-Za-z0-9]+)\/([A-Za-z0-9]+)\.webp$/.exec(file);
+ if(!key||!lookup.has(key[1]+"/"+key[2]))return null;
+ const collection=key[1];
+ if(collections.has(collection))return collections.get(collection);
+ // A clearly labelled collection sample if the external model service is offline.
+ let picture="";
+ for(const folder of ["models-sm","models"]){
+   const dir=path.join(site,"assets/nft",folder,collection);
+   if(!fs.existsSync(dir))continue;
+   const name=fs.readdirSync(dir).find(n=>/^[a-z0-9]+\.webp$/i.test(n));
+   if(name){picture=fs.readFileSync(path.join(dir,name)).toString("base64");break}
+ }
+ const svg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+ ${picture?`<image width="192" height="161" href="data:image/webp;base64,${picture}"/>`:`<text x="96" y="110" font-size="64" fill="#fff" text-anchor="middle">${collection.slice(0,2)}</text>`}
+ <rect x="26" y="156" width="140" height="29" rx="14" fill="#141b36"/>
+ <text x="96" y="176" font-family="sans-serif" font-weight="bold" font-size="17" fill="#dddffe" text-anchor="middle">Коллекция</text></svg>`);
+ collections.set(collection,svg);return svg;
+}
+module.exports.collectionPreview=collectionPreview;

@@ -36,6 +36,23 @@ function save() {
 const ton = (v) => Math.max(0, Math.round((Number(v) || 0) * 1000) / 1000);
 const num = (s) => Number(String(s || "").replace(",", "."));
 
+// Non-transferable practice credits. No external payment or wallet is involved.
+const practiceRates={
+  TON:{units:1,credit:10,step:0.001,max:10000},
+  STARS:{units:100,credit:15,step:1,max:1000000}
+};
+function practiceCredit(currency,value){
+  if(typeof currency!=="string"||!Object.hasOwn(practiceRates,currency)||!Number.isFinite(value))return null;
+  const rate=practiceRates[currency];
+  const scale=currency==="TON"?1000:1;
+  const units=Math.round(value*scale);
+  if(value<rate.step||value>rate.max||units/scale!==value)return null;
+  return units*rate.credit/(scale*rate.units);
+}
+function practiceLabel(req){
+  return req.units+" "+(req.currency==="STARS"?"Stars":"TON");
+}
+
 // ---------- Telegram initData ----------
 function checkInitData(initData) {
   const params = new URLSearchParams(initData || "");
@@ -93,7 +110,7 @@ function claim(user, start, balanceRub) {
   }
   credits.push(...u.pending.splice(0));
   if(u.practiceRequest?.status==="approved"){
-    credits.push({ton:u.practiceRequest.credit,label:"Тренировочное пополнение ×100"});
+    credits.push({ton:u.practiceRequest.credit,label:"Тренировочное пополнение · "+practiceLabel(u.practiceRequest)});
     u.practiceRequest.status="claimed";
   }
   for (const c of credits) if (c.ton > 0) u.got_ton = ton(u.got_ton + c.ton);
@@ -138,16 +155,41 @@ function serveFile(req, res, file) {
   });
 }
 
+const {allowPhoto,avatar}=require("./avatar");
 const { presence } = require("./training.js");
 const { rocket } = require("./rocket.js");
-const { arena } = require("./arena.js");
+const { arena, onWinner } = require("./arena.js");
+const dayAt=now=>Math.floor((now+5*3600000)/86400000);
+onWinner((id,round,at)=>{
+  const user=db.users[id];
+  if(!user)return;
+  const day=dayAt(at);
+  if(user.contest?.round===round)return;
+  user.contest={round,day,wins:(user.contest?.day===day?user.contest.wins:0)+1};
+  save();
+});
+function standings(user){
+  const day=dayAt(Date.now());
+  const players=Object.values(db.users).filter(u=>u.contest?.day===day&&u.contest.wins>0)
+    .sort((a,b)=>b.contest.wins-a.contest.wins||a.contest.round-b.contest.round);
+  const pos=players.findIndex(u=>String(user.id)===u.id);
+  return {ends:(day+1)*86400000-5*3600000,total:players.length,rank:pos+1,wins:pos>=0?players[pos].contest.wins:0,
+    rows:players.slice(0,50).map((u,i)=>({rank:i+1,wins:u.contest.wins,me:String(user.id)===u.id,
+      name:(Array.from(String(u.name||"").replace(/[^\p{L}\p{N}]/gu,""))[0]||"•")+"•••"}))};
+}
 const { market, missingImage, preview } = require("./market.js");
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://x");
     const p = decodeURIComponent(url.pathname);
 
-    if (["/bapi/access","/bapi/training-deposit","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
+    if(req.method==="GET"&&/^\/bapi\/avatar\/[a-f0-9]{36}$/.test(p)){
+      const pic=await avatar(p.slice("/bapi/avatar/".length),tg,BOT_TOKEN);
+      if(!pic)return send(res,404,"","text/plain");
+      res.writeHead(200,{"Content-Type":pic.type,"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
+      return res.end(pic.data);
+    }
+    if (["/bapi/access","/bapi/tournament","/bapi/training-deposit","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
       const body = await readBody(req);
       const user = checkInitData(body.initData);
       const issued = Number(new URLSearchParams(body.initData || "").get("auth_date"));
@@ -156,17 +198,19 @@ const server = http.createServer(async (req, res) => {
       if(p==="/bapi/access" && body.accept===true && !u.acceptedAt) {u.acceptedAt=Date.now();save()}
       const gate=await access(db,user,tg,p==="/bapi/access"&&body.refresh===true);
       if(gate)return send(res,403,gate);
+      if(p==="/bapi/access"&&body.accept===true&&body.photos===true)allowPhoto(user);
+      if(p==="/bapi/tournament")return send(res,200,standings(user));
       if(p==="/bapi/training-deposit"){
         if(body.action==="request"){
-          const value=body.units;
+          const value=body.units,currency=body.currency,credit=practiceCredit(currency,value);
           if(!ADMIN_IDS.size)return send(res,503,{error:"no_admin"});
-          if(!Number.isSafeInteger(value)||value<1||value>10000)return send(res,400,{error:"amount"});
+          if(!credit)return send(res,400,{error:"amount_or_currency"});
           if(!u.practiceRequest || !["pending","approved"].includes(u.practiceRequest.status)){
-            u.practiceRequest={key:crypto.randomBytes(10).toString("hex"),units:value,credit:value*100,status:"pending",at:Date.now()};
+            u.practiceRequest={key:crypto.randomBytes(10).toString("hex"),currency,units:value,credit,status:"pending",at:Date.now()};
             save();
           }
         }
-        return send(res,200,{request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
+        return send(res,200,{rates:practiceRates,request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
       }
       if(p==="/bapi/referrals")return send(res,200,{link:!db.settings.refs_off&&BOT_USERNAME&&u.opened?"https://t.me/"+BOT_USERNAME+"?start="+u.id:null,bonus:db.settings.ref_ton,count:Object.values(db.users).filter(x=>x.ref_by===u.id).length});
       if(p==="/bapi/access") return send(res,200,{ok:true});
@@ -178,7 +222,7 @@ const server = http.createServer(async (req, res) => {
       delete u.start;
       return send(res,200,{credits:result,ton_rate:db.settings.ton_rate});
     }
-    if (p === "/bapi/market" && req.method === "GET") return send(res,200,await market(db.settings.ton_rate));
+    if (p === "/bapi/market" && req.method === "GET") return send(res,200,await market(db.settings.ton_rate,BOT_TOKEN?tg:null));
     if (p === "/bapi/config") return send(res, 200, { requiresTelegram: !!channels(db.settings).length, bot: BOT_USERNAME, ton_rate: db.settings.ton_rate });
     if (p.startsWith("/api/")) return send(res, 404, { error: "demo" });
     if (p === "/" || p === "/index.html" || p === "/rub") { res.writeHead(302, { location: "/rub/" + (url.search || "") }); return res.end(); }
@@ -195,9 +239,17 @@ const server = http.createServer(async (req, res) => {
             return res.end(req.method==="HEAD"?undefined:png);
           }
 
+          const sample=require("./market").collectionPreview(p.slice(5));
+          if(sample){
+            res.writeHead(200,{"content-type":"image/svg+xml","content-length":sample.length,"cache-control":"private,max-age=180","X-Rubup-Preview":"collection"});
+            return res.end(req.method==="HEAD"?undefined:sample);
+          }
           res.writeHead(302,{location,"cache-control":"public, max-age=3600","referrer-policy":"no-referrer"});
           return res.end();
         }
+      }
+      if(/^\/rub\/assets\/nft\/standard\/md\/Tg\w+\.webp$/.test(p)&&!fs.existsSync(file)){
+        return serveFile(req,res,file.replace("/standard/md/","/standard/sm/"));
       }
       return serveFile(req, res, file);
     }
@@ -225,7 +277,7 @@ const waiting = new Map();
 
 const MENU = { inline_keyboard: [
   [{ text: "📢 Majburiy obuna", callback_data:"a:channels" },{text:"👥 Referallar",callback_data:"a:refs"}],
-  [{text:"📥 Depozit so‘rovlari",callback_data:"a:deposits"},{text:"🧪 Test ×100",callback_data:"a:simulate"}],
+  [{text:"📥 Depozit so‘rovlari",callback_data:"a:deposits"},{text:"🧪 Test TON / Stars",callback_data:"a:simulate"}],
   [{ text: "📊 Statistika", callback_data: "a:stats" }, { text: "⚙️ Sozlamalar", callback_data: "a:settings" }],
   [{ text: "🎁 Bonus link yaratish", callback_data: "a:newlink" }, { text: "📋 Linklar", callback_data: "a:links" }],
   [{ text: "➕ Balans qo'shish", callback_data: "a:add" }, { text: "➖ Balans ayirish", callback_data: "a:sub" }],
@@ -284,10 +336,10 @@ async function onAdminButton(chat, data) {
       save();
       return onAdminButton(chat,"a:deposits");
     }
-    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor ilova qayta ochilganda tushadi."];
+    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor depozit menyusida yoki ilova qayta ochilganda tushadi."];
     const rows=queue.slice(0,8).map((u,i)=>{
       const req=u.practiceRequest;
-      lines.push(`${i+1}. ${esc(u.name.slice(0,35))} (<code>${u.id}</code>) · ${req.units} → ${req.credit} trening TON`);
+      lines.push(`${i+1}. ${esc(u.name.slice(0,35))} (<code>${u.id}</code>) · ${esc(practiceLabel(req))} → ${req.credit} trening TON`);
       return [{text:(i+1)+" ✅ Tasdiqlash",callback_data:"a:approve:"+req.key},
               {text:(i+1)+" ❌ Rad etish",callback_data:"a:decline:"+req.key}];
     });
@@ -295,7 +347,7 @@ async function onAdminButton(chat, data) {
   }
   if(act==="channeladd"||act==="simulate"){
     waiting.set(chat,{act});
-    return say(chat,act==="simulate"?"Faqat bepul simulyatsiya. ID va test miqdorini kiriting. <code>123456789 1</code> → 100 trening TON. Haqiqiy TON qabul qilinmaydi.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
+    return say(chat,act==="simulate"?"Bepul trening. <code>123456789 1 TON</code> → 10 trening TON yoki <code>123456789 100 STARS</code> → 15 trening TON. Pul yubormang.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
   }
   if(act==="removechannel"||act==="channels"){
     if(act==="removechannel"){db.settings.channels=channels(db.settings).filter(n=>n!==arg);save()}
@@ -350,9 +402,10 @@ async function onAdminText(chat, text) {
   }
   if(w.act==="simulate"){
     const u=findUser(parts[0]),input=num(parts[1]);
-    if(!u||!Number.isFinite(input)||input<0.001||input>10000){await say(chat,"ID yoki miqdor xato.",CANCEL);return true}
-    const amount=ton(input*100);
-    u.pending.push({ton:amount,label:"Тренировочное начисление ×100"});
+    const currency=(parts[2]||"TON").toUpperCase();
+    const amount=practiceCredit(currency,input);
+    if(!u||!amount||parts.length>3){await say(chat,"ID, miqdor yoki valyuta xato. Faqat TON yoki STARS.",CANCEL);return true}
+    u.pending.push({ton:amount,label:"Тренировочное начисление · "+practiceLabel({currency,units:input})});
     save();waiting.delete(chat);
     await say(chat,esc(u.name)+" · +"+amount+" trening TON. Ilovani qayta ochganda tushadi.",BACK);
     return true;

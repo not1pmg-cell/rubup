@@ -87,7 +87,8 @@
   function practice(opts){
     const api=base(opts);
     const read=()=>JSON.parse(localStorage.getItem(INV_KEY)||"[]");
-    const inv=()=>{const store=read();return Array.isArray(store)?store:store.items||[]};
+    const all=()=>{const store=read();return Array.isArray(store)?store:store.items||[]};
+    const inv=()=>all().filter(item=>(item.state||"inv")==="inv"&&item.id!=null&&item.rub>0);
     const write=items=>{const store=read();localStorage.setItem(INV_KEY,JSON.stringify(Array.isArray(store)?items:{...store,items}))};
     const rounds=()=>JSON.parse(localStorage.getItem(STATE_KEY)||"[]");
     const save=rows=>localStorage.setItem(STATE_KEY,JSON.stringify(rows.slice(0,40)));
@@ -100,8 +101,8 @@
       const rows=rounds(),round=rows.find(item=>item.id===id);
       if(!round||round.settled)return round;
       if(round.win){
-         const items=inv();
-         if(!items.some(x=>x.id===round.got))write([{...round.target,key:round.target.key.split("/")[0],id:round.got,at:round.at,source:"upgrade"},...items]);
+         const items=all();
+         if(!items.some(x=>x.id===round.got))write([{...round.target,key:round.target.key.split("/")[0],name:round.target.coll_name||round.target.name,state:"inv",id:round.got,at:round.at,source:"upgrade"},...items]);
       }
       round.settled=true;save(rows);
       return round;
@@ -111,9 +112,9 @@
       stakeFor:(chance,rub)=>Math.max(1,Math.round(chance*rub)),
       targetFor:(stake,chance)=>Math.round(stake/chance),
       sell(id){
-        const items=inv(),i=items.findIndex(x=>String(x.id)===String(id));
+        const items=all(),i=items.findIndex(x=>(x.state||"inv")==="inv"&&String(x.id)===String(id));
         if(i<0)return {error:"Подарок не найден"};
-        const item=items[i],rub=Math.floor(item.rub);
+        const item=items[i],rub=Number(item.rub);
         if(!(rub>0&&Number.isFinite(rub)))return {error:"Цена недоступна"};
         items.splice(i,1);write(items);opts.wallet.set(opts.wallet.get()+rub);return {rub};
       },
@@ -126,18 +127,27 @@
         const gift=opts.byKey(target);
         if(!gift||gift.available===false)return {error:"Выберите доступный подарок"};
         if(used.length!==ids.size||ids.size>LIMITS.max_items)return {error:"Проверьте инвентарь"};
-        const cash=Number(balance)||0,available=opts.wallet.get();
-        if(!Number.isFinite(cash)||cash<0||cash>available)return {error:"Недостаточно средств"};
+        const cash=Number(balance),available=opts.wallet.get();
+        if(!Number.isFinite(cash)||!Number.isFinite(available)||cash<0||cash>available||cash>0&&ids.size)return {error:"Недостаточно средств"};
         const stake=cash+used.reduce((sum,t)=>sum+Math.floor(t.rub),0);
         const price=Number(gift.рублей),q=quote(stake,price);
         if(!q.ok)return {error:"Проверьте сумму и стоимость цели"};
         const u=crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
         const win=u<q.chance,id=crypto.randomUUID();
-        const prize={kind:"item",name:gift.имя,key:target,model:gift.модель?.slug,model_name:gift.имя,coll_name:gift.коллекция,rub:price,img:typeof gift.img==="string"?gift.img:gift.img?.md||""};
+        const prize={kind:gift.модель?0:gift.std?1:"item",stars:gift.stars,permille:gift.permille,ton:gift.ton,name:gift.имя,key:target,model:gift.модель?.slug,model_name:gift.имя,coll_name:gift.коллекция,rub:price,img:typeof gift.img==="string"?gift.img:gift.img?.sm||gift.img?.md||""};
         const round={id,key,at:new Date().toISOString(),stake,balance:cash,target:prize,items:used,win,u,mult:q.mult,chance:q.chance,got:win?"up-"+id:null,payout:win?price:0};
-        if(ids.size)write(items.filter(t=>!ids.has(String(t.id))));
-        opts.wallet.set(available-cash);
-        save([round,...rows]);
+        const before=all();
+        try{
+          if(ids.size)write(before.filter(t=>!ids.has(String(t.id))));
+          if(cash>0)opts.wallet.set(available-cash);
+          save([round,...rows]);
+          // Persist the result immediately, even if the iframe closes during animation.
+          settle(id);
+        }catch(error){
+          if(cash>0)opts.wallet.set(available);
+          write(before);save(rows);
+          throw error;
+        }
         parent.postMessage({type:"training:round"},location.origin);
         return {round};
       }

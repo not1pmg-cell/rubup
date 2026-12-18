@@ -3,7 +3,7 @@ var P=Object.defineProperty;var r=(e,a)=>P(e,"name",{value:a,configurable:!0});i
 // Keep the selector and game frames on the bot's configured TON rate.
 export function useTrainingRate(value) {
   const rate = Number(value);
-  if (globalThis.RUBUP_TRAINING && !s.isReal() && Number.isFinite(rate) && rate > 0 && h().TON !== rate) {
+  if (globalThis.RUBUP_TRAINING && !s.isReal() && Number.isFinite(rate) && rate > 0 && (h().TON !== rate || h().STARS !== rate*0.15)) {
     N({rub_per_unit:{...h(),TON:rate}});
   }
 }
