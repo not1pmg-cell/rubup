@@ -7,25 +7,25 @@
   function read(){
     try{
       var raw=localStorage.getItem(KEY);
-      if(raw==null) return 100000;
+      if(raw==null) return 0;
       var v=JSON.parse(raw);
       if(typeof v==='number' && isFinite(v)) return v;
       if(v && typeof v.rub==='number') return v.rub;
       if(v && typeof v.balance==='number') return v.balance;
     }catch(_){}
-    return 100000;
+    return 0;
   }
   function write(v){
     try{ localStorage.setItem(KEY, JSON.stringify({rub:Math.max(0,Math.floor(Number(v)||0)), balance:Math.max(0,Math.floor(Number(v)||0)), updated:Date.now()})); }catch(_){}
   }
-  var bal=read(); write(bal);
+  var bal=read();
   var api={
     get:function(){ return bal; },
     balance:function(){ return bal; },
     set:function(v){ bal=Math.max(0,Math.floor(Number(v)||0)); write(bal); emit('set'); return bal; },
     debit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); if(bal<a) return false; bal-=a; write(bal); emit(reason||'debit'); return true; },
     credit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); bal+=a; write(bal); emit(reason||'credit'); return bal; },
-    reset:function(){ bal=100000; write(bal); emit('reset'); return bal; },
+    reset:function(){ bal=0; write(bal); emit('reset'); return bal; },
     subscribe:function(fn){ if(typeof fn==='function') listeners.push(fn); return function(){ listeners=listeners.filter(function(x){return x!==fn;}); }; },
     onChange:function(fn){ return api.subscribe(fn); },
     announce:function(){

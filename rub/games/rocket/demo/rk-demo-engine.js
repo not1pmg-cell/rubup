@@ -12,14 +12,14 @@
   function read(storage){
     try{
       var raw=storage?storage.getItem(KEY):localStorage.getItem(KEY);
-      if(raw==null||raw==='') return 100000;
+      if(raw==null||raw==='') return 0;
       var v=raw; try{v=JSON.parse(raw);}catch(_){ }
-      if(typeof v==='number') return isFinite(v)?v:100000;
+      if(typeof v==='number') return isFinite(v)?v:0;
       if(v&&typeof v==='object'){
         for(var i=0;i<4;i++){ var k=['rub','balance','rubles','amount'][i]; if(v[k]!=null && isFinite(Number(v[k]))) return Number(v[k]); }
       }
-      var n=Number(v); return isFinite(n)?n:100000;
-    }catch(_){ return 100000; }
+      var n=Number(v); return isFinite(n)?n:0;
+    }catch(_){ return 0; }
   }
   function write(storage,val){
     var v=r2(Math.max(0,Number(val)||0));
@@ -33,12 +33,12 @@
   function DemoWallet(opts){
     opts=opts||{}; this.storage=opts.storage||null; this.userId=opts.userId||'demo';
     this._onChange=typeof opts.onChange==='function'?opts.onChange:function(){};
-    this._bal = read(this.storage); if(!(this._bal>=0)) this._bal=100000; write(this.storage,this._bal);
+    this._bal = read(this.storage); if(!(this._bal>=0)) this._bal=0; write(this.storage,this._bal);
   }
   DemoWallet.prototype.balance=function(){ this._bal=read(this.storage); return Math.floor(this._bal); };
   DemoWallet.prototype.debit=function(userId,amount){ amount=Number(amount)||0; if(!(amount>0)) return true; var b=read(this.storage); if(b+1e-9 < amount) return false; b=r2(b-amount); write(this.storage,b); this._bal=b; try{this._onChange(Math.floor(b),{type:'debit',amount:amount});}catch(_){ } return true; };
   DemoWallet.prototype.credit=function(userId,amount){ amount=Number(amount)||0; if(!(amount>0)) return this.balance(); var b=r2(read(this.storage)+amount); write(this.storage,b); this._bal=b; try{this._onChange(Math.floor(b),{type:'credit',amount:amount});}catch(_){ } return b; };
-  DemoWallet.prototype.reset=function(){ write(this.storage,100000); this._bal=100000; try{this._onChange(100000,{type:'reset'});}catch(_){} };
+  DemoWallet.prototype.reset=function(){ write(this.storage,0); this._bal=0; try{this._onChange(0,{type:'reset'});}catch(_){} };
 
   function makeRound(id, betS, clock){
     var crashAt = 1.8 + Math.random()*6;
