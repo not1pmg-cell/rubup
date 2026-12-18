@@ -1,0 +1,365 @@
+{
+  "generated": "2026-12-18",
+  "tool": "Playwright (Python, Chromium headless)",
+  "base": "http://127.0.0.1:8767/rub/",
+  "viewports": [
+    320,
+    360,
+    375,
+    390,
+    393,
+    412,
+    430,
+    768,
+    1024,
+    1280,
+    1366,
+    1440,
+    1920
+  ],
+  "routes_smoke_390": [
+    {
+      "route": "#/",
+      "overflow": -15,
+      "img_bad": 12,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 3,
+      "frame": null
+    },
+    {
+      "route": "#/cases",
+      "overflow": -15,
+      "img_bad": 20,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 3,
+      "frame": null
+    },
+    {
+      "route": "#/case-battle",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 5,
+      "frame": null
+    },
+    {
+      "route": "#/inventory",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 8,
+      "frame": null
+    },
+    {
+      "route": "#/gifts",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/tasks",
+      "overflow": -15,
+      "img_bad": 6,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 6,
+      "frame": null
+    },
+    {
+      "route": "#/bonuses",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 10,
+      "frame": null
+    },
+    {
+      "route": "#/tournaments",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/vip",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/wallet",
+      "overflow": -15,
+      "img_bad": 5,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 9,
+      "frame": null
+    },
+    {
+      "route": "#/wallet?tab=deposit",
+      "overflow": -15,
+      "img_bad": 4,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 9,
+      "frame": null
+    },
+    {
+      "route": "#/wallet?tab=withdraw",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/friends",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/profile",
+      "overflow": -15,
+      "img_bad": 3,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 11,
+      "frame": null
+    },
+    {
+      "route": "#/player/me",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/login",
+      "overflow": -15,
+      "img_bad": 1,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 6,
+      "frame": null
+    },
+    {
+      "route": "#/fair",
+      "overflow": -15,
+      "img_bad": 1,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/turnir",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/game/manor",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/reys",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 4,
+      "frame": true
+    },
+    {
+      "route": "#/game/upgrade",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/cow",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/giftstorm",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/merge",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/mines",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": false
+    },
+    {
+      "route": "#/game/rocket",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/plinko",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/arena",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/game/blackjack",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 2,
+      "frame": true
+    },
+    {
+      "route": "#/cases/hw-case",
+      "overflow": -15,
+      "img_bad": 20,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 3,
+      "frame": null
+    },
+    {
+      "route": "#/cases/cs-case",
+      "overflow": -15,
+      "img_bad": 0,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 0,
+      "frame": null
+    },
+    {
+      "route": "#/cases/ref-case",
+      "overflow": -15,
+      "img_bad": 20,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 6,
+      "frame": null
+    },
+    {
+      "route": "#/cases/friends-case",
+      "overflow": -15,
+      "img_bad": 20,
+      "js_errors_non_resource": 0,
+      "missing_4xx_non_api": 7,
+      "frame": null
+    }
+  ],
+  "matrix_routes": [
+    "#/",
+    "#/cases",
+    "#/case-battle",
+    "#/inventory",
+    "#/wallet",
+    "#/profile",
+    "#/tasks",
+    "#/bonuses",
+    "#/tournaments",
+    "#/vip",
+    "#/friends",
+    "#/fair",
+    "#/turnir",
+    "#/game/rocket",
+    "#/game/upgrade",
+    "#/game/merge",
+    "#/game/cow"
+  ],
+  "matrix_checks": 221,
+  "horizontal_overflow_gt_2px": [],
+  "nav_clicks": [
+    {
+      "label": "cases",
+      "ok": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"a.topnav__link[href=\\\"#/cases\\\"]\").first\n    - locator resolved to <a href=\"#/cases\" data-nav=\"cases\" aria-label=\"Кейсы\" clas"
+    },
+    {
+      "label": "tasks",
+      "ok": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"a.topnav__link[href=\\\"#/tasks\\\"]\").first\n    - locator resolved to <a href=\"#/tasks\" data-nav=\"tasks\" class=\"topnav__link\">…<"
+    },
+    {
+      "label": "bonuses",
+      "ok": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"a.topnav__link[href=\\\"#/bonuses\\\"]\").first\n    - locator resolved to <a href=\"#/bonuses\" data-nav=\"bonuses\" aria-label=\"Бонус"
+    },
+    {
+      "label": "tournaments",
+      "ok": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"a.topnav__link[href=\\\"#/tournaments\\\"]\").first\n    - locator resolved to <a class=\"topnav__link\" href=\"#/tournaments\" data-na"
+    },
+    {
+      "label": "vip",
+      "ok": false,
+      "error": "Locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"a.topnav__link[href=\\\"#/vip\\\"]\").first\n    - locator resolved to <a href=\"#/vip\" data-nav=\"vip\" class=\"topnav__link\">…</a>\n  "
+    },
+    {
+      "label": "home",
+      "ok": false,
+      "reason": "not found"
+    },
+    {
+      "label": "tab-games",
+      "ok": true,
+      "hash": "#/"
+    },
+    {
+      "label": "tab-cases",
+      "ok": true,
+      "hash": "#/cases"
+    },
+    {
+      "label": "tab-tasks",
+      "ok": true,
+      "hash": "#/tasks"
+    },
+    {
+      "label": "tab-bonuses",
+      "ok": true,
+      "hash": "#/bonuses"
+    }
+  ],
+  "notes": [
+    "No horizontal overflow > 2px detected in matrix checks.",
+    "Top nav text links are hidden in 390px mobile layout; mobile tabbar clicks passed.",
+    "Static local server cannot serve /api/* endpoints; /api/* 404s expected in this mode.",
+    "cases-open.json intentionally excluded (captured API data)."
+  ]
+}

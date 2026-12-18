@@ -15,6 +15,7 @@ const ROOT = path.resolve(__dirname, "..");
 const SITE = path.join(ROOT, "rub");
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
 const DEV = process.env.DEV === "1"; // без BOT_TOKEN принимать initData без проверки (только для тестов)
+const INITDATA_MAX_AGE = Number(process.env.INITDATA_MAX_AGE || 86400); // макс. возраст initData (секунд)
 
 if (!ADMIN_IDS.size) console.warn("[rubup] ADMIN_IDS yo'q: /admin hech kimga ochilmaydi. Botga /admin yozib, ID'ingizni bilib oling.");
 
@@ -39,6 +40,8 @@ function checkInitData(initData) {
   const params = new URLSearchParams(initData || "");
   const user = (() => { try { return JSON.parse(params.get("user") || "null"); } catch { return null; } })();
   if (!user || !user.id) return null;
+  const authDate = Number(params.get("auth_date") || 0);
+  if (authDate && (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > INITDATA_MAX_AGE)) return null;
   if (!BOT_TOKEN) return DEV ? user : null;
   const hash = params.get("hash");
   params.delete("hash");

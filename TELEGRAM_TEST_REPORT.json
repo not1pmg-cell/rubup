@@ -1,0 +1,32 @@
+{
+  "generated": "2026-12-18",
+  "scope": "source/static integration + local browser smoke; no live Telegram/VPS verification",
+  "checks": {
+    "tg_webapp_ready_called": true,
+    "tg_webapp_expand_called": true,
+    "start_param_mapping_extended": true,
+    "backbutton_desktop_guard_preserved": true,
+    "backbutton_mobile_handler_present": true,
+    "initdata_hmac_verification_present": true,
+    "initdata_auth_date_freshness_added": true,
+    "initdataunsafe_not_trusted_for_auth": true,
+    "bot_start_webapp_button": true,
+    "bot_start_button_text": "?? ??????",
+    "chat_menu_button_set": true,
+    "bot_token_in_frontend": false,
+    "dev_bypass_documented_and_env_gated": true
+  },
+  "files": [
+    "rub/assets/js/tg-webapp.js",
+    "rub/assets/js/app.js",
+    "rub/index.html",
+    "server/server.js",
+    "deploy/env.example"
+  ],
+  "status": "PARTIALLY_COMPLETED",
+  "blockers": [
+    "No live Telegram Mini App launch executed (needs configured bot/domain/Telegram client).",
+    "No real Telegram initData end-to-end validation against production bot token.",
+    "No VPS/HTTPS/public domain verification."
+  ]
+}
