@@ -178,14 +178,15 @@ function watch(db, grant, save, log = console) {
   return timer;
 }
 
-// Mini App uchun ma'lumot.
-function info(db, user, starsOn) {
+// Mini App uchun ma'lumot. `bot` — TON Connect Mini App'ga qaytishi uchun.
+function info(db, user, starsOn, bot = "") {
   return {
     address: address(db),
     comment: "dep_" + user.id,
     rates: rates(db),
     ton: !!address(db),
     stars: !!starsOn,
+    bot,
     deposits: history(db, user.id),
   };
 }

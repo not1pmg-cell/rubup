@@ -16,8 +16,10 @@ function commentPayload(text) {
 // Hech qanday kutish cheksiz qolmasin: kechikkanda havola bilan ochiladi.
 const deadline = (promise, ms) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(Error("timeout")), ms))]);
 
+// TON Connect: istalgan hamyon (Wallet in Telegram, Tonkeeper, MyTonWallet, ...).
+// Mini App ichida qaytib kelish uchun `twaReturnUrl` shart, aks holda ulanish uziladi.
 let tonConnectUI;
-async function tonConnect() {
+async function tonConnect(bot) {
   if (tonConnectUI) return tonConnectUI;
   if (!window.TON_CONNECT_UI) {
     await new Promise((resolve, reject) => {
@@ -29,9 +31,14 @@ async function tonConnect() {
     });
   }
   if (!window.TON_CONNECT_UI) throw Error("tonconnect");
-  tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({ manifestUrl: new URL("/bapi/tonconnect-manifest.json", location.href).href });
+  tonConnectUI = new window.TON_CONNECT_UI.TonConnectUI({
+    manifestUrl: new URL("/bapi/tonconnect-manifest.json", location.href).href,
+    ...(bot ? { actionsConfiguration: { twaReturnUrl: `https://t.me/${bot}` } } : {}),
+  });
+  await tonConnectUI.connectionRestored.catch(() => {});   // avvalgi ulanish tiklansin
   return tonConnectUI;
 }
+const shortAddress = (a) => (a && a.length > 12 ? a.slice(0, 6) + "…" + a.slice(-6) : a || "");
 
 export function renderDeposit(root, ctx) {
   const sheet = !!ctx.depositSheet;
@@ -78,6 +85,11 @@ export function renderDeposit(root, ctx) {
  .practice-deposit .td-log{margin-top:14px;display:grid;gap:6px;font-size:13px;color:#b9c2e0}
  .practice-deposit .td-log div{display:flex;justify-content:space-between;gap:10px}
  .practice-deposit .td-log span{color:#8fe6d5;font-weight:700}
+ .practice-deposit .td-wallet{display:grid;gap:8px;background:#171b30;border:1px solid #39436a;border-radius:18px;padding:13px 14px}
+ .practice-deposit .td-wallet b{color:#8ea4ff;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+ .practice-deposit .td-wallet .td-copy code{font:600 13px/1.4 ui-monospace,monospace;color:#f2f5ff}
+ .practice-deposit .td-wallet [data-wallet-action]{flex:0 0 auto;padding:9px 14px;font-size:13px;border-radius:12px;background:#3f4bd8}
+ .practice-deposit .td-wallet [data-wallet-action][data-off]{background:#343d5d}
  </style>
  ${sheet ? "" : '<h1 id="page-title">' + label("Пополнить баланс", "Balansni to‘ldirish") + "</h1>"}
  <form>
@@ -90,6 +102,10 @@ export function renderDeposit(root, ctx) {
      <button type="button" data-currency="STARS"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#ffca46" d="M12 1 15.4 8 23 9.1 17.5 14.5 18.8 22 12 18.4 5.2 22 6.5 14.5 1 9.1 8.6 8Z"/></svg>Stars</button>
    </div>
    <div class="td-rate"></div>
+   <div class="td-wallet" data-wallet hidden>
+     <b>${label("Кошелёк TON", "TON hamyon")}</b>
+     <div class="td-copy"><code data-wallet-address></code><button type="button" data-wallet-action></button></div>
+   </div>
    <div><label for="td-amount">${label("Сумма оплаты", "To‘lov miqdori")}</label>
     <div class="td-row"><input id="td-amount" aria-describedby="td-notice" type="text" inputmode="decimal" maxlength="12" autocomplete="off" required value="1"><b>TON</b></div>
    </div>
@@ -115,10 +131,12 @@ export function renderDeposit(root, ctx) {
   const el = (s) => view.querySelector(s);
   const form = el("form"), amount = el("input"), submit = el("[type=submit]"), refresh = el("[data-refresh]"), status = el("[role=status]");
   const manual = el("[data-manual]"), logBox = el("[data-log]");
+  const walletBox = el("[data-wallet]"), walletAddress = el("[data-wallet-address]"), walletAction = el("[data-wallet-action]");
   const presets = [...view.querySelectorAll("[data-value]")];
   const methods = [...view.querySelectorAll("[data-currency]")];
   const values = { TON: [1, 2, 5, 10], STARS: [50, 100, 250, 500] };
   let currency = "TON", rates = DEFAULT_RATES, info = null, busy = false, timer, waiting = 0;
+  let ui = null, account = null, linking = false;
 
   function units() {
     const raw = amount.value.trim().replace(",", ".");
@@ -150,6 +168,15 @@ export function renderDeposit(root, ctx) {
       btn.disabled = busy;
       btn.setAttribute("aria-pressed", String(Number(btn.dataset.value) === n));
     }
+    walletBox.hidden = currency !== "TON" || !info?.ton;
+    walletAddress.textContent = account
+      ? shortAddress(account)
+      : label("Не подключён", "Ulanmagan");
+    walletAction.textContent = linking
+      ? label("Открываем…", "Ochilmoqda…")
+      : account ? label("Отключить", "Uzish") : label("Подключить", "Ulash");
+    walletAction.disabled = linking;
+    walletAction.toggleAttribute("data-off", !!account);
     manual.hidden = currency !== "TON" || !info?.address;
     if (info?.address) {
       el("[data-address]").textContent = info.address;
@@ -218,22 +245,45 @@ export function renderDeposit(root, ctx) {
     });
   }
 
+  // Istalgan TON hamyonini ulaydi va ulangan holatni eslab qoladi.
+  async function tonUI() {
+    if (ui) return ui;
+    ui = await deadline(tonConnect(info?.bot), 20000);
+    account = ui.account?.address || null;
+    ui.onStatusChange((state) => {
+      account = state?.account?.address || null;
+      // Bog'langan hamyon: izohsiz o'tkazma ham egasini topadi.
+      if (account) post("deposit", { action: "bind", address: account }).catch(() => {});
+      update();
+    });
+    return ui;
+  }
+  async function toggleWallet() {
+    if (linking) return;
+    linking = true; update(); note("");
+    try {
+      const tc = await tonUI();
+      if (account) await tc.disconnect();
+      else await tc.connectWallet();
+      account = tc.account?.address || null;
+    } catch {
+      note(label("Кошелёк не подключён. Можно перевести вручную по адресу ниже.", "Hamyon ulanmadi. Quyidagi manzil bo‘yicha qo‘lda o‘tkazsa ham bo‘ladi."));
+    } finally { linking = false; update(); }
+  }
+
   async function payTon(value) {
     const nano = String(Math.round(value * 1e9));
     const tx = { validUntil: Math.floor(Date.now() / 1000) + 600, messages: [{ address: info.address, amount: nano, payload: commentPayload(info.comment) }] };
-    let wallet = false; // hamyon oynasi ochilganda tashqi havola o'z-o'zidan ochilmaydi
+    let ready = false; // hamyon oynasi ochilganda tashqi havola o'z-o'zidan ochilmaydi
     try {
-      const ui = await deadline(tonConnect(), 15000);
-      wallet = true;
-      if (!ui.connected) await deadline(ui.connectWallet(), 180000);
-      const account = ui.account || ui.wallet?.account;
-      // Bog'langan hamyon: izohsiz o'tkazma ham egasini topadi.
-      if (account?.address) post("deposit", { action: "bind", address: account.address }).catch(() => {});
-      await ui.sendTransaction(tx);
+      const tc = await tonUI();
+      ready = true;
+      if (!account) { await tc.connectWallet(); account = tc.account?.address || null; }
+      await tc.sendTransaction(tx);
       note(label("Перевод отправлен. Баланс пополнится после подтверждения сети.", "O‘tkazma yuborildi. Tarmoq tasdiqlagach, balans to‘ladi."));
       awaitPayment();
     } catch {
-      if (wallet) {
+      if (ready) {
         note(label("Перевод не отправлен. Переведите вручную по адресу ниже.", "O‘tkazma yuborilmadi. Quyidagi manzil bo‘yicha qo‘lda o‘tkazing."));
         return;
       }
@@ -282,8 +332,10 @@ export function renderDeposit(root, ctx) {
     catch { note(label("Скопируйте вручную.", "Qo‘lda nusxalang.")); }
   };
   amount.oninput = update;
+  walletAction.onclick = toggleWallet;
   form.onsubmit = (e) => { e.preventDefault(); pay(); };
   refresh.onclick = () => sync(false);
   update();
-  sync(true);
+  // Oldingi seans hamyoni jim tiklanadi — oyna ochilmaydi.
+  sync(true).then(() => { if (view.isConnected && info?.ton) tonUI().then(update).catch(() => {}); });
 }

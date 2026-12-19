@@ -53,4 +53,10 @@ function settle(u, rate, op) {
   return "saved";
 }
 
-module.exports = {snapshot, award, settle};
+// Admin balansni nolga tushiradi. Versiya o'sadi, shuning uchun ochiq qurilmalar
+// o'z eski qiymatini emas, serverdagi nolni qabul qiladi.
+function reset(u, rate) {
+  apply(u, rate, 0);
+}
+
+module.exports = {snapshot, award, settle, reset};

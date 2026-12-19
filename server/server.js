@@ -232,7 +232,7 @@ const server = http.createServer(async (req, res) => {
       }
       if(p==="/bapi/deposit"){
         const starsOn=!!BOT_TOKEN;
-        const state=()=>({...deposit.info(db,user,starsOn),pending:u.pending.length>0});
+        const state=()=>({...deposit.info(db,user,starsOn,BOT_USERNAME),pending:u.pending.length>0});
         if(body.action==="stars"){
           if(!starsOn)return send(res,503,{error:"stars_off"});
           const link=await deposit.invoice(db,user,body.stars,tg,"RubUP");
@@ -322,6 +322,7 @@ const MENU = { inline_keyboard: [
   [{ text: "📊 Statistika", callback_data: "a:stats" }, { text: "⚙️ Sozlamalar", callback_data: "a:settings" }],
   [{ text: "🎁 Bonus link yaratish", callback_data: "a:newlink" }, { text: "📋 Linklar", callback_data: "a:links" }],
   [{ text: "➕ Balans qo'shish", callback_data: "a:add" }, { text: "➖ Balans ayirish", callback_data: "a:sub" }],
+  [{ text: "💰 Balanslar", callback_data: "a:bal" }, { text: "0️⃣ Nolga tushirish", callback_data: "a:zero" }],
   [{ text: "👥 Oxirgi foydalanuvchilar", callback_data: "a:users" }],
 ] };
 const BACK = { inline_keyboard: [[{ text: "⬅️ Menyu", callback_data: "a:menu" }]] };
@@ -356,6 +357,17 @@ function linksView() {
     [{ text: "⬅️ Menyu", callback_data: "a:menu" }],
   ] };
   return { text, kb };
+}
+const PAGE = 10;
+// O'yinchi balansi (TON'da): server hamyoni haqiqat manbai.
+function balanceOf(u) {
+  return u.trainingWallet ? ton(u.trainingWallet.cents / 100 / db.settings.ton_rate) : ton(u.balance_ton || 0);
+}
+// Balansni nolga tushiradi: kutilayotgan yozuvlar ham bekor bo'ladi.
+function zeroUser(u) {
+  u.pending.length = 0;
+  delete u.practiceRequest;
+  wallet.reset(u, db.settings.ton_rate);
 }
 function usersText() {
   const list = Object.values(db.users).sort((a, b) => (b.seen || b.created) - (a.seen || a.created)).slice(0, 15);
@@ -423,6 +435,36 @@ async function onAdminButton(chat, data) {
     return say(chat, `${act === "add" ? "➕ Balans qo'shish" : "➖ Balans ayirish"}\n\nYozing: <code>ID summa</code> yoki <code>@username summa</code>\nMasalan: <code>123456789 5</code>\n\nFoydalanuvchi ilovani keyingi ochganda balansi o'zgaradi.`, CANCEL);
   }
   if (act === "users") return say(chat, usersText(), BACK);
+  if (act === "bal") {
+    if (!ADMIN_IDS.has(String(chat))) return;
+    const page = Math.max(0, Number(arg) || 0);
+    const list = Object.values(db.users).sort((a, b) => balanceOf(b) - balanceOf(a) || String(a.id).localeCompare(String(b.id)));
+    const total = ton(list.reduce((sum, u) => sum + balanceOf(u), 0));
+    const deposited = ton(list.reduce((sum, u) => sum + (u.dep_ton || 0), 0));
+    const lines = [`💰 <b>Balanslar</b> · ${list.length} o‘yinchi`, `Jami balans: <b>${total} TON</b> · depozit: <b>${deposited} TON</b>`, ""];
+    const slice = list.slice(page * PAGE, page * PAGE + PAGE);
+    slice.forEach((u, i) => lines.push(`${page * PAGE + i + 1}. ${esc(String(u.name).slice(0, 28))}${u.username ? " @" + esc(u.username) : ""}\n<code>${esc(u.id)}</code> · <b>${balanceOf(u)}</b> TON · depozit ${u.dep_ton || 0} TON`));
+    if (!slice.length) lines.push("Bo‘sh.");
+    const nav = [];
+    if (page > 0) nav.push({ text: "⬅️", callback_data: "a:bal:" + (page - 1) });
+    if (list.length > (page + 1) * PAGE) nav.push({ text: "➡️", callback_data: "a:bal:" + (page + 1) });
+    return say(chat, lines.join("\n"), { inline_keyboard: [...(nav.length ? [nav] : []),
+      [{ text: "0️⃣ Bittasini nolga", callback_data: "a:zero" }, { text: "♻️ Hammasini nolga", callback_data: "a:zeroall" }], ...BACK.inline_keyboard] });
+  }
+  if (act === "zero") {
+    if (!ADMIN_IDS.has(String(chat))) return;
+    waiting.set(chat, { act: "zero" });
+    return say(chat, "0️⃣ Kimning balansi nolga tushsin?\nYozing: <code>ID</code> yoki <code>@username</code>\n\nKutilayotgan bonuslar ham bekor bo‘ladi.", CANCEL);
+  }
+  if (act === "zeroall") {
+    if (!ADMIN_IDS.has(String(chat))) return;
+    if (arg !== "yes") return say(chat, "♻️ <b>Hamma o‘yinchilar balansi nolga tushadi.</b>\nO‘yinchilar, depozit tarixi va sozlamalar saqlanadi. Buni qaytarib bo‘lmaydi.",
+      { inline_keyboard: [[{ text: "Ha, hammasini nolga", callback_data: "a:zeroall:yes" }], ...BACK.inline_keyboard] });
+    let n = 0;
+    for (const u of Object.values(db.users)) if (balanceOf(u) > 0 || u.pending.length) { zeroUser(u); n++; }
+    flush();
+    return say(chat, `✅ ${n} ta balans nolga tushirildi.`, BACK);
+  }
 }
 
 async function onAdminText(chat, text) {
@@ -479,6 +521,14 @@ async function onAdminText(chat, text) {
     db.codes[code] = { ton: amount, max_uses: max, uses: 0, note, active: true, created: Date.now() };
     save(); waiting.delete(chat);
     await say(chat, `✅ Link yaratildi: <b>${amount} TON</b>, ${max || "cheksiz"} kishi\n\n<code>${esc(codeLink(code))}</code>`, BACK);
+    return true;
+  }
+  if (w.act === "zero") {
+    const u = findUser(parts[0]);
+    if (!u || parts.length > 1) { await say(chat, "❗️ Faqat <code>ID</code> yoki <code>@username</code> yozing.", CANCEL); return true; }
+    const before = balanceOf(u);
+    zeroUser(u); flush(); waiting.delete(chat);
+    await say(chat, `✅ ${esc(u.name)} (<code>${u.id}</code>) · ${before} → <b>0 TON</b>\nIlova ochiq bo‘lsa, bir necha soniyada yangilanadi.`, BACK);
     return true;
   }
   if (w.act === "add" || w.act === "sub") {

@@ -73,6 +73,34 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.deepEqual((await call("claim",12)).credits,[]);
  await onAdminButton(91,"a:simulate");await message(91,"12 100 STARS");
  assert.equal((await call("claim",12)).credits[0].ton,1000);
+ // ---- admin: balanslar ro'yxati va nolga tushirish ----
+ assert.equal((await call("claim",12)).credits.length,0);
+ db.users[12].pending.push({ton:20,label:"test"});
+ await call("claim",12);
+ await onAdminButton(91,"a:bal");
+ const shown=Math.round(db.users[12].trainingWallet.cents/100/db.settings.ton_rate*1000)/1000;
+ assert.match(last.text,/💰 <b>Balanslar<\/b> · 2 o‘yinchi/);
+ assert.ok(last.text.includes(`<code>12</code> · <b>${shown}</b> TON`),last.text);
+ await onAdminButton(13,"a:zeroall:yes");          // admin emas — hech narsa o'zgarmaydi
+ await onAdminButton(91,"a:zero");
+ await message(91,"yo'q-odam");
+ assert.match(last.text,/ID<\/code> yoki/);
+ db.users[12].pending.push({ton:5,label:"bekor bo'ladi"});
+ await message(91,"12");
+ assert.ok(last.text.includes(`${shown} → <b>0 TON</b>`),last.text);
+ assert.equal(db.users[12].trainingWallet.cents,0);
+ assert.deepEqual(db.users[12].pending,[]);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ assert.equal((await call("training-wallet",12)).wallet.cents,0);
+ // hammasini nolga
+ db.users[11].pending.push({ton:7,label:"test"});
+ await call("claim",11);
+ assert.ok(db.users[11].trainingWallet.cents>0);
+ await onAdminButton(91,"a:zeroall");
+ assert.match(last.text,/Hamma o‘yinchilar balansi/);
+ await onAdminButton(91,"a:zeroall:yes");
+ assert.match(last.text,/nolga tushirildi/);
+ for(const id of [11,12])assert.equal(db.users[id].trainingWallet.cents,0);
  // eski versiyadan qolgan tasdiqlangan so'rov bir marta beriladi
  db.users[12].practiceRequest={currency:"STARS",units:500,credit:75,status:"approved",key:"legacy"};
  assert.equal((await call("claim",12)).credits[0].ton,75);
