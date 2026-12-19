@@ -39,13 +39,13 @@
   window.RubupBjDemo={API_BASE:"/api/bj",async fetch(url,opts){
     const input=JSON.parse(opts.body||"{}"),path=url.split("/").pop();
     let s=JSON.parse(localStorage.getItem(key)||"null");
-    if(path==="config")return json({min_bet:10,max_bet:10000});
+    if(path==="config")return json({min_bet:1,max_bet:1000000});
     if(path==="state"||path==="recover")return s?reply(s):json({balance:wallet.get(),phase:"idle",hands:[],dealer:{cards:[]}});
     if(input.request_id&&input.request_id===s?.op)return reply(s);
     if(path==="start"){
       if(s?.phase==="playerTurn")return reply(s);
       const w=input.wagers,bet=w?.main;
-      if(!Number.isSafeInteger(bet)||bet<10||bet>10000)return fail("Проверьте сумму");
+      if(!Number.isSafeInteger(bet)||bet<1||bet>1000000)return fail("Проверьте сумму");
       if(w.perfectPairs||w.twentyOnePlusThree)return fail("В тренировке доступна основная ставка");
       if(!input.gift&&!wallet.debit(bet))return fail("Недостаточно средств");
       s={roundId:Date.now(),phase:"playerTurn",activeHandIndex:0,hands:[{id:1,cards:[draw(),draw()],bet}],dealer:{cards:[draw(),draw()]},funding:input.gift?"gift":"balance",round:{wagers:w,totalStake:bet,sideBets:{},totalPayout:0}};

@@ -133,17 +133,50 @@ function standardPrices(gifts){
  }
  return result;
 }
+// Standard gifts are quoted in Stars. Use a public package quote only for display.
+// A training refill multiplier is not a market price. Never send account data here.
+function parseStars(html){
+ const text=String(html).slice(0,512000);
+ const prices=new Map();
+ for(const label of text.split(/<\/label\s*>/i)){
+   const units=Number(label.match(/<input\b[^>]*\bname="stars"[^>]*\bvalue="(\d+)"/i)?.[1]);
+   if(units!==100&&units!==500)continue;
+   const fragment=label.match(/<div\b[^>]*\bicon-ton\b[^>]*>([^]*?)<\/div>/i)?.[1];
+   const value=Number(fragment?.replace(/<[^>]*>/g,"").trim());
+   if(Number.isFinite(value)&&value>0&&value<units)prices.set(units,value/units);
+ }
+ const first=prices.get(100),check=prices.get(500);
+ if(!first||!check||Math.abs(first/check-1)>.01)return;
+ return {tonPerStar:Math.round(first*1e9)/1e9};
+}
+let packageQuote=backup.stars,quoteJob,nextQuote=0;
+function refreshQuote(now){
+ if(!quoteJob&&now>=nextQuote){
+   nextQuote=now+900000;
+   quoteJob=fetch("https://fragment.com/stars/buy",{redirect:"error",signal:AbortSignal.timeout(5000)})
+    .then(async response=>{
+       if(!response.ok||!response.headers.get("content-type")?.includes("text/html"))return;
+       const parsed=parseStars(await response.text());
+       if(parsed)packageQuote={...parsed,source:backup.stars.source,asOf:new Date().toISOString()};
+    }).catch(()=>{}).finally(()=>{quoteJob=null});
+ }
+ return quoteJob;
+}
 async function market(rate,telegram){
  await ready;
  const now=Date.now();
  if(!loaded){
    loaded=true;
-   const at=Date.parse(backup.date+"T00:00:00Z"), index=modelIndex();
-   for(const [key,models] of Object.entries(backup.models)){
+   const index=modelIndex();
+   for(const group of backup.groups){
+    const at=Date.parse(group.date+"T00:00:00Z");
+    if(!Number.isFinite(at)||at>now)continue;
+    for(const [key,models] of Object.entries(group.models)){
      for(const [name,value] of Object.entries(models)){
        const names=index.get(slug(key))?.get(slug(name));
        if(names&&Number.isFinite(value)&&value>0)merge([{names,at,value}]);
      }
+    }
    }
  }
  if(now>=next&&!checking){
@@ -164,7 +197,8 @@ async function market(rate,telegram){
      stars=found;starsAt=Math.floor(Date.now()/1000);
    }).catch(()=>{nextStars=Date.now()+15*60e3}).finally(()=>{starJob=null});
  }
- if(checking||starJob)await Promise.race([Promise.all([checking,starJob]),new Promise(r=>setTimeout(r,1300))]);
+ const quote=refreshQuote(now);
+ if(checking||starJob||quote)await Promise.race([Promise.all([checking,starJob,quote]),new Promise(r=>setTimeout(r,1300))]);
  const m=Object.create(null);
  for(const [name,models] of Object.entries(snapshot.m)){
    const date=snapshot.t?.[name]||snapshot.at;
@@ -178,9 +212,9 @@ async function market(rate,telegram){
    models[name]=[value,null,now-ms>2*DAY?"archive":"floor",stamp,"TG Gifts"];
    at=Math.max(at,stamp);updated++;
  }
- return {at,m,src:updated?"TG Gifts":"Portals + MRKT",updated,stars,starsAt,archiveAt:snapshot.at,rate,training:true};
+ return {at,m,src:updated?"TG Gifts":"Portals + MRKT",updated,stars,starsAt,packageQuote,archiveAt:snapshot.at,rate,training:true};
 }
-module.exports={market,missingImage,resolveArt,giftArt,daily,standardPrices,ready};
+module.exports={parseStars,market,missingImage,resolveArt,giftArt,daily,standardPrices,ready};
 
 // Resolve only URLs derived from the bundled model index. Do not forward cookies or user data.
 const previews=new Map(), requests=new Map();

@@ -257,8 +257,21 @@
     var name = req.name || 'Вы';
     var auto = req.auto==null ? null : Number(req.auto);
     var r=this._round;
-    if(!(amount>0)||amount>this.wallet.balance(uid))throw new Error("Недостаточно средств");
-    if(this._pending.some(p=>p.user_id===uid)||r.phase==='waiting'&&r.bets.has(uid))throw new Error("Ставка уже принята");
+    if(!Number.isSafeInteger(amount)||amount<1||amount>200000000||amount>this.wallet.balance(uid))throw new Error("Недостаточно средств");
+    const current=r.phase==="waiting"&&r.bets.get(uid);
+    if(this._pending.some(p=>p.user_id===uid)||current&&(current.giftKey||req.gift))throw new Error("Ставка уже принята");
+    if(current){
+      if(!window.parent?.RUBUP_TRAINING)throw new Error("Ставка уже принята");
+      if(nowMs()>=r.betEndsAt)throw new Error("Приём ставок завершён");
+      if(!Number.isSafeInteger(amount)||amount+current.amount>200000000)throw new Error("Проверьте сумму");
+      if(!this.wallet.debit(uid,amount,{game:"rocket-demo"}))throw new Error("Недостаточно средств");
+      current.amount+=amount;
+      current.stake=current.amount;
+      this.version++;
+      this.broadcast("play",current.amount);
+      this._onBalance(this.wallet.balance(uid));
+      return current;
+    }
     if(r.phase!=='waiting') {
       var pending={user_id:uid,name:name,amount:amount,auto:auto,placedFor:r.id+1,id:'p'+Math.random().toString(36).slice(2)};
       this._pending.push(pending); this.version++;

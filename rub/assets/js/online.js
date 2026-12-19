@@ -86,10 +86,14 @@ let liveKit,feed=[];
 const gameThumb=game=>new URL("../img/covers/"+(game==="cases"?"battle":game)+"-thumb.webp",import.meta.url).href;
 async function paintStrip(root,rows){
  if(!rows.length){root.hidden=true;root.dataset.sig="";root.replaceChildren();strips.delete(root);return}
- const signature=JSON.stringify(rows);
+ const view=window.CurrencyView;
+ const unit=[view?.unit(),view?.rate()];
+ const signature=JSON.stringify([unit,rows]);
  if(root.dataset.sig===signature)return;
  root.dataset.sig=signature;
- const [kit,ui]=await(liveKit??=Promise.all([import("./components/live-wins.js"),import("./ui.js")]));
+ const [kit,ui,market,standard]=await(liveKit??=Promise.all([
+    import("./components/live-wins.js"),import("./ui.js"),import("./data/nft-market.js"),import("./data/std-gifts.js")
+ ]));
  await kit.ensureLiveCss();
  if(!root.isConnected||root.dataset.sig!==signature)return;
  root.hidden=false;
@@ -110,7 +114,7 @@ async function paintStrip(root,rows){
  const oldLeft=anchor?.getBoundingClientRect().left;
  for(const [i,p] of rows.entries()){
    const key=p.key;
-   const sig=JSON.stringify(p);
+   const sig=JSON.stringify([p,p.payout>0||p.art?unit:null]);
    let card=previous.get(key);
    const fresh=!card;
    if(!card||card.dataset.row!==sig){
@@ -120,12 +124,18 @@ async function paintStrip(root,rows){
      const src=gift?new URL("../../"+p.art,import.meta.url).href:fallback;
      const who=p.me?"Вы":p.name;
      const win=p.payout>0;
-     const sum=win?ui.moneyInline(p.payout,{cur:"TON"}):game;
+     // Display the catalog price of a reported gift, never a client-supplied payout.
+     const [model,collection]=gift?p.art.slice(0,-5).split("/").reverse():[];
+     const item=gift&&collection==="sm"?standard.STD_BY_KEY[model]:null;
+     const quote=gift&&!item?market.nftModel(collection,model):null;
+     const value=item?.rub||quote?.priceRub;
+     const sum=win?ui.moneyInline(p.payout):value?ui.moneyInline(value):game;
      const tpl=document.createElement("template");
      tpl.innerHTML=String(kit.liveCardHtml({
        href:p.me?"#/profile":"#/player/"+key,arts:[{src,game:!gift}],who,sum,
-       cls:[p.me?"is-own":"",win?"has-prize":"is-playing"].join(" "),
-       tier:win?3:gift?2:1,label:who+" · "+game+(win?" · Выигрыш":"")
+       cls:[p.me?"is-own":"",win?"has-prize":value?"has-price":"is-playing"].join(" "),
+       tier:win?3:gift?2:1,label:who+" · "+game+(win?" · Выигрыш":value?" · Цена подарка":""),
+       title:value?(item?.name||quote?.name)+" · "+(quote?.live?.archive?"Архив":"Цена подарка"):game
      }));
      const next=tpl.content.firstElementChild;
      next.dataset.actor=key;next.dataset.row=sig;
@@ -150,6 +160,14 @@ async function paintStrip(root,rows){
  for(const stale of previous.values())stale.remove();
  if(atStart)viewport.scrollLeft=0;
  else if(anchor?.isConnected)viewport.scrollLeft+=anchor.getBoundingClientRect().left-oldLeft;
+}
+function publishUpgradeFeed(){
+ const frame=document.querySelector("iframe[data-gp-game]");
+ if(!frame||gameNow()!=="upgrade")return;
+ try{
+   const child=frame.contentWindow;
+   if(child.location.origin===location.origin)child.dispatchEvent(new child.Event("training:feed"));
+ }catch{}
 }
 function showRoster(){
  const game=gameNow();
@@ -201,7 +219,7 @@ async function pulse(hidden=false) {
     if(Date.now()-lastSeen<6500)return;
     botOnline=0;roster=[];feed=[];i=Object.create(null)
   }finally{if(seq===sequence)polling=false}
-  v();showRoster();
+  v();showRoster();publishUpgradeFeed();
 }
 function activity(gift){
   if(document.hidden||!gameNames[gameNow()])return;
@@ -213,11 +231,14 @@ function activity(gift){
 function bindTraining(){
   if(b)return;
   b=true;
+  window.trainingUpgradePlays=()=>feed.filter(p=>p.game==="upgrade"&&p.art&&/^[a-f0-9]{24}$/.test(p.key))
+    .map(({key,name,me,at,art,avatar})=>({key,name,me,at,art,avatar}));
   window.addEventListener("message",e=>{
     if(e.origin!==location.origin||e.source!==document.querySelector("iframe[data-gp-game]")?.contentWindow)return;
     if(e.data?.type==="training:round")activity(e.data.gift);
   });
   window.addEventListener("training:round",event=>activity(event.detail?.gift));
+  window.addEventListener("currencychange",showRoster);
   window.addEventListener("hashchange",()=>{showRoster();pulse(document.hidden)});
   document.addEventListener("visibilitychange",()=>pulse(document.hidden));
   window.addEventListener("pagehide",()=>pulse(true));

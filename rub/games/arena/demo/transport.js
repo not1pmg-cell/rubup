@@ -15,18 +15,22 @@
    if(action==="bet"){
      if(local.pending)throw Error("Проверяем предыдущую ставку");
      if(!gift&&stake>wallet.balance())throw Error("Недостаточно средств");
-     local.pending={op:crypto.randomUUID(),pool,stake,gift};
+     local.pending={op:crypto.randomUUID(),pool,stake,gift,before:local.view===pool?local.total:0};
      save();
    }
    const item=local.pending;
    const r=await fetch("/bapi/arena",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({initData:tg.initData,op:item?.op,stake,pool,action,gift,ack:local.ack}),
+      body:JSON.stringify({initData:tg.initData,op:item?.op,before:item?.before,stake,pool,action,gift,ack:local.ack}),
       signal:AbortSignal.timeout(6000)});
    const data=await r.json();
    if(!r.ok||data.error){
      if(r.ok&&data.error){delete local.pending;save()}
      throw Error(data.error||"Перезапустите приложение");
    }
+   const changed=local.view!==data.pool.id||local.total!==data.me.amount;
+   local.view=data.pool.id;
+   local.total=data.me.amount;
+   if(!item&&changed)save();
    if(item){
      if(item.pool===data.pool.id&&data.me.confirmed===item.stake){
        if(!item.gift&&!wallet.debit(item.stake))throw Error("Недостаточно средств");

@@ -2,6 +2,9 @@ var y=Object.defineProperty;var s=(e,t)=>y(e,"name",{value:t,configurable:!0});c
 
 // The shared fixtures must not fund a new training player during boot or refresh.
 if (globalThis.RUBUP_TRAINING) {
+  const {NFT_RATE,starQuote}=await import("./nft-market.js");
+  displayCurrencies.rub_per_unit.TON=NFT_RATE.tonRub;
+  displayCurrencies.rub_per_unit.STARS=NFT_RATE.tonRub*starQuote.tonPerStar;
   // Telegram's client profile is for the owner's display only. The API verifies initData.
   const tgUser=globalThis.Telegram?.WebApp?.initDataUnsafe?.user;
   const photo=String(tgUser?.photo_url||"");

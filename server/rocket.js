@@ -14,10 +14,19 @@ function rocket(user,body,now=Date.now()){
  const actor=user.id;
  let accepted=false;
  if(body.round===id){
-   if(body.action==="play"&&now<launch&&Number.isSafeInteger(body.amount)&&body.amount>0&&body.amount<=1e6&&!players.has(actor)&&players.size<100){
+   if(body.action==="play"&&now<launch&&Number.isSafeInteger(body.amount)&&body.amount>0&&body.amount<=200000000){
+     // An addition sends the new total. A retry or older response cannot double the stake.
+     const existing=players.get(actor);
+     if(existing){
+       if(body.amount>existing.amount){
+         existing.amount=body.amount;
+         accepted=true;
+       }
+     }else if(players.size<100){
      const name=Array.from((user.first_name||"").replace(/[^\p{L}\p{N}]/gu,""))[0]||"•";
      accepted=true;
      players.set(actor,{avatar:photo(user),user_id:randomBytes(8).toString("hex"),name:name+"•••",amount:body.amount,cashed:null,payout:0});
+     }
    }
    if(body.action==="cancel"&&now<launch&&players.delete(actor))result(actor,"rocket",id,0,now);
    const own=players.get(actor);

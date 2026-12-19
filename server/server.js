@@ -158,7 +158,8 @@ function serveFile(req, res, file) {
 const {allowPhoto,avatar,photo}=require("./avatar");
 const { presence } = require("./training.js");
 const { rocket } = require("./rocket.js");
-const { arena, onWinner } = require("./arena.js");
+const { arena, onWinner, resume } = require("./arena.js");
+resume(db.trainingArena,checkpoint=>{db.trainingArena=checkpoint;save()});
 const dayAt=now=>Math.floor((now+5*3600000)/86400000);
 onWinner((id,round,at)=>{
   const user=db.users[id];
