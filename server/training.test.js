@@ -22,11 +22,13 @@ function sign(id,at=Math.floor(Date.now()/1000)){
 }
 test("signed access, membership, one-time referral, welcome and simulated credit",async t=>{
  const realFetch=global.fetch;
- let status="left",last;
+ let status="left",last,chain=[];
  global.fetch=async(url,options)=>{
+   if(url.startsWith("https://toncenter.com/"))return {json:async()=>({ok:true,result:chain})};
    if(!url.startsWith("https://api.telegram.org/"))return realFetch(url,options);
    const b=JSON.parse(options.body);
    last=b;
+   if(url.endsWith("/createInvoiceLink"))return {json:async()=>({ok:true,result:"https://t.me/$invoice-test"})};
    return {json:async()=>({ok:true,result:url.endsWith("/getMe")?{id:808}:{status:b.user_id===808?"administrator":status}})};
  };
  await new Promise(r=>server.listen(0,"127.0.0.1",r));
@@ -43,7 +45,7 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  await message(11,"/start");
  assert.ok(last.reply_markup.inline_keyboard[0][0].web_app.url.endsWith("/rub/"));
  assert.doesNotMatch(last.text,/тренир|режим|o‘qidim/i);
- assert.equal((await call("training-deposit",11,{action:"request",units:1})).error,"consent");
+ assert.equal((await call("deposit",11)).error,"consent");
  assert.equal((await call("claim",11)).error,"consent");
  for(const initData of [sign(11,1),sign(11,0),sign(11)+"0"])assert.equal((await call("claim",11,{initData})).status,401);
  const launch=await call("access",11,{accept:true,photos:true});
@@ -60,7 +62,7 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.equal(db.users[11].pending.length,0);
  assert.equal((await call("access",12,{accept:true})).error,"subscription");
  assert.equal((await call("claim",12)).status,403);
- assert.equal((await call("training-deposit",12,{action:"request",units:1})).status,403);
+ assert.equal((await call("deposit",12)).status,403);
  status="member";
  assert.equal((await call("claim",12)).credits.length,1);
  assert.equal((await call("claim",12)).credits.length,0);
@@ -71,39 +73,92 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.deepEqual((await call("claim",12)).credits,[]);
  await onAdminButton(91,"a:simulate");await message(91,"12 100 STARS");
  assert.equal((await call("claim",12)).credits[0].ton,1000);
- const request=(units,currency="TON")=>call("training-deposit",12,{action:"request",currency,units,credit:1e8});
- for(const currency of ["NFT","RUB","USD","__proto__",null,{}])assert.equal((await request(10,currency)).status,400);
- assert.equal((await call("training-deposit",12,{action:"request",units:2})).status,400);
- assert.equal((await request(1.2,"STARS")).status,400);
- for(const value of [0,-1,0.0001,10001,"1"])assert.equal((await request(value)).status,400);
- const first=(await request(2)).request;
- assert.equal(first.credit,2000);
- assert.equal((await request(3)).request.key,first.key);
- assert.equal((await call("claim",12)).credits.length,0);
- await onAdminButton(13,"a:approve:"+first.key);
- assert.equal((await call("training-deposit",12)).request.status,"pending");
- await onAdminButton(91,"a:deposits");
- assert.equal(last.reply_markup.inline_keyboard[0][0].callback_data,"a:approve:"+first.key);
- await onAdminButton(91,"a:decline:"+first.key);
- const second=(await request(1)).request;
- assert.notEqual(first.key,second.key);
- await onAdminButton(91,"a:approve:"+first.key);
- assert.equal((await call("training-deposit",12)).request.status,"pending");
- await onAdminButton(91,"a:approve:"+second.key);
- await onAdminButton(91,"a:approve:"+second.key);
- assert.equal((await request(2)).request.status,"approved");
- assert.equal((await call("claim",12)).credits[0].ton,1000);
- assert.equal((await call("claim",12)).credits.length,0);
- assert.equal((await call("training-deposit",12)).request.status,"claimed");
- for(const [units,currency,credit] of [[100,"STARS",1000],[50,"STARS",500],[1,"STARS",10],[0.125,"TON",125],[0.001,"TON",1],[1.5,"TON",1500],[250,"STARS",2500]]){
-   const req=(await request(units,currency)).request;
-   assert.equal(req.credit,credit);assert.equal(req.currency,currency);
-   await onAdminButton(91,"a:deposits");
-   assert.ok(last.text.includes(units+" "+(currency==="TON"?"TON":"Stars")+" → "+credit));
-   await onAdminButton(91,"a:approve:"+req.key);
-   assert.equal((await call("claim",12)).credits[0].ton,credit);
-   assert.deepEqual((await call("claim",12)).credits,[]);
+ // ---- haqiqiy depozit: kurs, hamyon, Stars invoice va TON tushumi ----
+ const deposit=require("./deposit");
+ const {creditDeposit}=require("./server");
+ const dep=(params={})=>call("deposit",12,params);
+ const wallet=(tag=7)=>Buffer.concat([Buffer.from([0x51,0]),Buffer.alloc(32,tag),Buffer.alloc(2)]).toString("base64url");
+ const info=await dep();
+ assert.equal(info.comment,"dep_12");
+ assert.equal(info.rates.TON.credit,1000);
+ assert.equal(info.rates.STARS.credit,1000);
+ assert.equal(info.rates.STARS.units,100);
+ assert.equal(info.stars,true);
+ assert.equal(info.ton,false);
+ assert.equal(info.address,"");
+ for(const value of [1000,"1 TON",null,{},wallet().slice(0,47)])assert.equal((await dep({action:"bind",address:value})).status,400);
+ assert.equal((await dep({action:"bind",address:wallet(9)})).status,200);
+ assert.equal(db.wallets[deposit.tonRaw(wallet(9))],"12");
+ // admin TON hamyonni qo'yadi
+ await onAdminButton(91,"a:depaddr");
+ await message(91,"hamyon-emas");
+ assert.match(last.text,/Manzil xato/);
+ await message(91,wallet());
+ assert.equal(db.settings.dep_addr,wallet());
+ assert.equal((await dep()).ton,true);
+ // Stars invoice: chegaradan tashqari summa qabul qilinmaydi
+ for(const stars of [5,0,-10,1.5,"100",100001])assert.equal((await dep({action:"stars",stars})).status,400);
+ const invoice=await dep({action:"stars",stars:100});
+ assert.equal(invoice.link,"https://t.me/$invoice-test");
+ assert.equal(last.currency,"XTR");
+ assert.match(last.payload,/^dep:12:[0-9a-f]{12}$/);
+ assert.deepEqual(last.prices,[{label:"100 Stars",amount:100}]);
+ // to'lovdan oldingi tekshiruv: payload boshqa odamniki bo'lsa rad etiladi
+ let answer;
+ const fakeTg=async(method,body)=>{answer=body;return{ok:true}};
+ await deposit.preCheckout({id:"q",currency:"XTR",invoice_payload:"dep:12:abc",from:{id:12}},fakeTg);
+ assert.equal(answer.ok,true);
+ for(const bad of [{currency:"RUB",invoice_payload:"dep:12:abc",from:{id:12}},{currency:"XTR",invoice_payload:"dep:13:abc",from:{id:12}}]){
+   await deposit.preCheckout({id:"q",...bad},fakeTg);
+   assert.equal(answer.ok,false);
  }
+ // 100 Stars -> 1000 TON, bitta charge_id faqat bir marta
+ const payment=amount=>onMessage({chat:{id:12,type:"private"},from:{id:12,first_name:"Test"},
+   successful_payment:{currency:"XTR",total_amount:amount,telegram_payment_charge_id:"charge-"+amount}});
+ await payment(100);
+ await payment(100);
+ assert.equal((await call("claim",12)).credits[0].ton,1000);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ await payment(50);
+ assert.equal((await call("claim",12)).credits[0].ton,500);
+ await onAdminButton(91,"a:deposits");
+ assert.match(last.text,/50 Stars → \+500 TON · Stars/);
+ // TON tushumi: birinchi o'qish eski tranzaksiyalarni hisoblamaydi
+ const tx=(hash,ton,extra={})=>({transaction_id:{hash},in_msg:{value:String(Math.round(ton*1e9)),message:"dep_12",...extra}});
+ chain=[tx("old",3)];
+ await deposit.poll(db,creditDeposit);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ chain=[tx("new",2),...chain];
+ await deposit.poll(db,creditDeposit);
+ await deposit.poll(db,creditDeposit);
+ assert.equal((await call("claim",12)).credits[0].ton,2000);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ // izohsiz o'tkazma — faqat bog'langan hamyondan
+ chain=[tx("bound",1,{message:"",source:wallet(9)}),tx("stranger",1,{message:"",source:wallet(3)}),tx("small",0.05),...chain];
+ await deposit.poll(db,creditDeposit);
+ assert.equal((await call("claim",12)).credits[0].ton,1000);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ // bitta hamyonni ikkinchi akkaunt bog'lasa, izohsiz o'tkazma avtomatik hisoblanmaydi
+ assert.equal((await call("deposit",11,{action:"bind",address:wallet(9)})).status,200);
+ assert.equal(db.wallets[deposit.tonRaw(wallet(9))],"?");
+ chain=[tx("disputed",1,{message:"",source:wallet(9)}),...chain];
+ await deposit.poll(db,creditDeposit);
+ assert.deepEqual((await call("claim",12)).credits,[]);
+ assert.deepEqual((await call("claim",11)).credits,[]);
+ // kurs admin paneldan o'zgaradi
+ await onAdminButton(91,"a:set:ton_credit");await message(91,"1500");
+ assert.equal((await dep()).rates.TON.credit,1500);
+ chain=[tx("after-rate",1),...chain];
+ await deposit.poll(db,creditDeposit);
+ assert.equal((await call("claim",12)).credits[0].ton,1500);
+ await onAdminButton(91,"a:set:ton_credit");await message(91,"1000");
+ await onAdminButton(91,"a:set:ton_credit");await message(91,"0");
+ assert.match(last.text,/Raqam yozing/);
+ // hamyonni o'chirish TON depozitni to'xtatadi
+ await onAdminButton(91,"a:depaddr");await message(91,"-");
+ assert.equal((await dep()).ton,false);
+ assert.equal(await deposit.poll(db,creditDeposit),false);
+ await onAdminButton(91,"a:depaddr");await message(91,wallet());
  await onAdminButton(91,"a:removechannel:samplechannel");
  assert.equal(db.settings.channels.length,0);
  await onAdminButton(91,"a:toggle");

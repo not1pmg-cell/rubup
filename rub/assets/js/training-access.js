@@ -10,12 +10,12 @@ export async function trainingAccess(){
  dialog.addEventListener("cancel",e=>e.preventDefault());
  document.body.append(dialog);
  const copy=uz?[
-   "Trening rejimi","Balans va sovg‘alar faqat mashq uchun. Bu yerda pul yoki TON chiqarib, haqiqiy NFT yoki Telegram sovg‘asi olib bo‘lmaydi.",
-   "Haqiqiy pul yubormang. O‘yindagi faolligingiz, qisqartirilgan ismingiz va mavjud Telegram profil rasmingiz boshqa ishtirokchilarga ko‘rinadi.",
+   "Muhim shartlar","Balans va sovg‘alar faqat o‘yin ichida ishlaydi. Depozit (TON yoki Telegram Stars) balansga tushadi, lekin uni yechib olish, pulga, haqiqiy NFT yoki Telegram sovg‘asiga almashtirish mumkin emas.",
+   "O‘yindagi faolligingiz, qisqartirilgan ismingiz va mavjud Telegram profil rasmingiz boshqa ishtirokchilarga ko‘rinadi.",
    "To‘liq o‘qib chiqdingizmi?","Ha, o‘qidim"
  ]:[
-   "Тренировочный режим","Баланс и подарки доступны только для тренировки. Вывести деньги или TON, получить настоящие NFT или подарки Telegram нельзя.",
-   "Не отправляйте деньги. Другие участники видят вашу активность, сокращённое имя и доступное фото профиля Telegram.",
+   "Важные условия","Баланс и подарки существуют только внутри игры. Пополнение (TON или Telegram Stars) зачисляется на баланс, но вывести его, обменять на деньги, настоящие NFT или подарки Telegram нельзя.",
+   "Другие участники видят вашу активность, сокращённое имя и доступное фото профиля Telegram.",
    "Вы прочитали условия?","Да, прочитал"
  ];
  async function request(){

@@ -131,13 +131,15 @@ test("single subscription reward across concurrent tabs, lost confirmation and r
   assert.equal(snapshot(saved,284.5).cents,2845000);
 });
 
-test("1 TON and 100 Stars each yield 1000 training TON after admin approval, even if claim response is lost",async()=>{
+test("1 TON and 100 Stars each credit 1000 TON, even if the claim response is lost",async()=>{
   const phone=await device(420,"phone"),pc=await device(420,"pc");
+  const {creditDeposit}=require("./server");
+  const {creditFor,label}=require("./deposit");
   await phone.claim();await pc.claim();
   for (const [currency,units] of [["TON",1],["STARS",100]]){
-    const {request}=await phone.call("training-deposit",{action:"request",currency,units});
-    assert.equal(request.credit,1000);
-    await onAdminButton(92,"a:approve:"+request.key);
+    const credit=creditFor(db,currency,units);
+    assert.equal(credit,1000);
+    creditDeposit("420",credit,currency==="TON"?"TON":"Stars","receipt-"+currency,label(currency,units));
     assert.equal(await pc.refresh(),true);
     phone.lost="claim";
     await assert.rejects(phone.claim(),/lost reply/);
@@ -184,19 +186,23 @@ test("both tabs check with Telegram after an await and never double-award",async
   assert.equal(grants,100);
 });
 
-test("changing the practice rate preserves the amount on pending requests",async()=>{
+test("the deposit page reads live rates and a changed rate applies to the next payment",async()=>{
   const user=await device(460,"earlier-session");
+  const {creditDeposit}=require("./server");
+  const {creditFor}=require("./deposit");
   await user.claim();
-  db.users[460].practiceRequest={currency:"TON",units:1,credit:15,status:"pending",key:"before-update"};
-  const prior=await user.call("training-deposit",{action:"status"});
-  assert.equal(prior.rates.TON.credit,1000);
-  assert.equal(prior.rates.STARS.credit,1000);
-  assert.equal(prior.request.credit,15);
-  await onAdminButton(92,"a:approve:before-update");
+  const info=await user.call("deposit");
+  assert.equal(info.comment,"dep_460");
+  assert.equal(info.rates.TON.credit,1000);
+  assert.equal(info.rates.STARS.credit,1000);
+  await onAdminButton(92,"a:set:ton_credit");
+  await require("./server").onMessage({chat:{id:92,type:"private"},from:{id:92,first_name:"Admin"},text:"1500"});
+  assert.equal(creditFor(db,"TON",1),1500);
+  assert.equal((await user.call("deposit")).rates.TON.credit,1500);
+  creditDeposit("460",creditFor(db,"TON",1),"TON","receipt-rate","1 TON");
   const credits=await user.claim();
-  assert.equal(credits[0].ton,15);
-  assert.equal(user.wallet.get(),4267.5);
-  const next=await user.call("training-deposit",{action:"request",currency:"STARS",units:100});
-  assert.equal(next.request.credit,1000);
-  assert.equal(next.request.status,"pending");
+  assert.equal(credits[0].ton,1500);
+  assert.equal(user.wallet.get(),426750);
+  assert.equal((await user.call("deposit")).deposits[0].amount,1500);
+  db.settings.ton_credit=1000;
 });
