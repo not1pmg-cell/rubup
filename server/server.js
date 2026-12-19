@@ -167,8 +167,17 @@ function serveFile(req, res, file) {
 const {allowPhoto,avatar,photo}=require("./avatar");
 const { presence } = require("./training.js");
 const { rocket } = require("./rocket.js");
-const { arena, onWinner, resume } = require("./arena.js");
+const { arena, onWinner, resume, onPayout } = require("./arena.js");
 resume(db.trainingArena,checkpoint=>{db.trainingArena=checkpoint;save()});
+// Arena yutug'i va bekor qilingan raund qaytarimi serverda yoziladi: ochiq
+// qurilmalarning hammasi keyingi sinxronda bir xil balansni ko'radi.
+onPayout((id,amount,round,kind)=>{
+  const u=db.users[id];
+  if(!u)return console.warn(`[arena] to'lov egasi topilmadi: ${id} +${amount}`);
+  if(!wallet.credit(u,db.settings.ton_rate,amount))return;
+  console.log(`[arena] ${id} +${amount} ₽ (${kind} #${round})`);
+  save();
+});
 const dayAt=now=>Math.floor((now+5*3600000)/86400000);
 onWinner((id,round,at)=>{
   const user=db.users[id];

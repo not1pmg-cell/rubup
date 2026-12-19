@@ -208,6 +208,8 @@ test("only recent activity appears, names masked, no signed user IDs",()=>{
 });
 test("arena two users, repeat requests, payout once and no lone player timeout",()=>{
  const a={id:9901234,first_name:"First"},b={id:9901235,first_name:"Second"};
+ const paid=[];
+ require("./arena").onPayout((...row)=>paid.push(row));
  const pool=arena(a,{},100).pool.id;
  const join={pool,action:"bet",stake:20,op:"one"};
  assert.equal(arena(a,join,200).pool.pot,20);
@@ -235,7 +237,7 @@ test("arena two users, repeat requests, payout once and no lone player timeout",
  assert.equal(spin.duration,spin.shot.aim_s+spin.shot.cruise_s+spin.shot.decel_s);
  assert.deepEqual(arena(b,{},32500).pool.shot,spin.shot);
  assert.ok(arena(a,{...join,op:"late"},33000).error);
- assert.equal(arena(a,{},36000).payment,undefined);
+ assert.equal(arena(a,{},36000).credited,undefined);
  assert.equal(spin.duration,12.5);
  assert.equal(arena(a,{},42000).pool.phase,"spinning");
  const x=arena(a,{},43000),y=arena(b,{},43000);
@@ -246,22 +248,78 @@ test("arena two users, repeat requests, payout once and no lone player timeout",
  assert.ok(landing>zone[0][0]&&landing<zone[1][0]);
  assert.equal(x.pool.phase,"settled");assert.notEqual(x.me.won,y.me.won);
  assert.doesNotMatch(JSON.stringify(x),/9901234|9901235|First|Second/);
- assert.equal((x.payment||y.payment).amount,80);
+ assert.equal((x.credited||y.credited).amount,80);
  assert.ok(arena(a,{...join,op:"late"},43500).error);
- const winner=x.payment?a:b;
- assert.equal(arena(winner,{ack:pool},44000).payment,undefined);
+ const winner=x.credited?a:b;
+ assert.equal(arena(winner,{ack:pool},44000).credited,undefined);
  const next=arena(a,{},50000).pool.id;
  arena(a,{...join,pool:next},51000);
  arena(a,{...join,pool:next,op:"next"},52000);
+ // yutuq serverda yoziladi va tarix paydo bo'ladi
+ assert.equal(paid.length,1);
+ assert.deepEqual(paid[0],[String(winner.id),80,pool,"win"]);
+ const seen=arena(winner,{},44500);
+ assert.equal(seen.history.length,1);
+ const [round]=seen.history;
+ assert.equal(round.id,pool);
+ assert.equal(round.pot,80);
+ assert.equal(round.payout,80);
+ assert.equal(round.players,2);
+ assert.equal(round.cancelled,false);
+ assert.equal(round.winner,"Вы");
+ assert.equal(round.roster.find(r=>r.won).name,"Вы");
+ assert.equal(round.roster.filter(r=>r.name==="Вы").length,1);
+ assert.equal(round.roster.reduce((sum,r)=>sum+r.amount,0),80);
+ assert.ok(Math.abs(round.roster.reduce((sum,r)=>sum+r.share,0)-1)<1e-9);
+ const other=winner===a?b:a;
+ assert.equal(arena(other,{},44600).history[0].winner_tint,round.winner_tint);
+ assert.notEqual(arena(other,{},44700).history[0].winner,"Вы");
+ assert.doesNotMatch(JSON.stringify(seen.history),/9901234|9901235|First|Second|uid/);
  const late=arena(a,{},180000);
  assert.equal(late.pool.id,next);
  assert.equal(late.pool.phase,"waiting");
  assert.equal(late.pool.pot,40);
- assert.equal(late.payment,undefined);
+ assert.equal(late.credited,undefined);
  const start=arena(b,{...join,pool:next},181000);
  assert.equal(start.pool.duration,30);
  assert.equal(start.pool.ends,211000);
  assert.equal(arena(a,{},225000).pool.phase,"settled");
+ assert.equal(paid.length,2);
+ assert.equal(arena(a,{},226000).history.length,2);
+});
+test("an isolated arena room pays the winner on the server and keeps the round in history",()=>{
+ const mod=require.resolve("./arena");
+ delete require.cache[mod];
+ const room=require(mod);
+ room.resume(null,()=>{});
+ const paid=[];
+ room.onPayout((...row)=>paid.push(row));
+ const solo={id:9903001,first_name:"Solo"},other={id:9903002,first_name:"Other"};
+ // yolg'iz o'yinchi uchun muddat yo'q: raund kutib turadi, hech narsa yechilmaydi
+ const pool=room.arena(solo,{},100).pool.id;
+ room.arena(solo,{pool,action:"bet",stake:10,op:"s"},200);
+ assert.equal(room.arena(solo,{},200000).pool.phase,"waiting");
+ assert.deepEqual(paid,[]);
+ assert.deepEqual(room.arena(solo,{},200100).history,[]);
+ // ikkinchi o'yinchi kelgach hisob boshlanadi va g'olibga butun bank yoziladi
+ room.arena(other,{pool,action:"bet",stake:30,op:"o"},200200);
+ assert.equal(room.arena(solo,{},245000).pool.phase,"settled");
+ assert.equal(paid.length,1);
+ const [id,amount,round,kind]=paid[0];
+ assert.equal(amount,40);
+ assert.equal(round,pool);
+ assert.equal(kind,"win");
+ assert.ok([String(solo.id),String(other.id)].includes(id));
+ const mine=room.arena(solo,{},245100).history;
+ assert.equal(mine.length,1);
+ assert.equal(mine[0].pot,40);
+ assert.equal(mine[0].payout,40);
+ assert.equal(mine[0].players,2);
+ assert.equal(mine[0].cancelled,false);
+ assert.equal(mine[0].roster.filter(r=>r.name==="Вы").length,1);
+ assert.equal(mine[0].winner==="Вы",id===String(solo.id));
+ assert.doesNotMatch(JSON.stringify(mine),/9903001|9903002|Solo|Other|uid/);
+ delete require.cache[mod];
 });
 test("rocket shared clock, public participant list, cancellation and cash-out",()=>{
  const {rocket}=require("./rocket");
@@ -561,7 +619,7 @@ test("The training Arena restores a lone player and accepts over 100 additions w
  assert.equal(restored.pool.phase,"waiting");
  assert.equal(restored.me.amount,150);
  assert.equal(restored.pool.id,pool);
- assert.equal(restored.payment,undefined);
+ assert.equal(restored.credited,undefined);
  assert.doesNotMatch(JSON.stringify(restored),/add_149|"id":"72001"|ops|winningSlot/);
  const other=room.arena(b,add(0,20),86400200);
  assert.equal(other.pool.ends,86430200);
@@ -574,10 +632,10 @@ test("The training Arena restores a lone player and accepts over 100 additions w
  assert.equal(won.pool.phase,"settled");
  const winner=won.me.won?a:b;
  room=load();room.resume(saved,save);
- assert.equal(room.arena(winner,{},172843000).payment.amount,171);
- assert.equal(room.arena(winner,{ack:pool},172843001).payment,undefined);
+ assert.equal(room.arena(winner,{},172843000).credited.amount,171);
+ assert.equal(room.arena(winner,{ack:pool},172843001).credited,undefined);
  room=load();room.resume(saved,save);
- assert.equal(room.arena(winner,{},172843002).payment,undefined);
+ assert.equal(room.arena(winner,{},172843002).credited,undefined);
 });
 
 test("Arena team cells cover the field, and the reflected shot lands inside its winning cell",()=>{

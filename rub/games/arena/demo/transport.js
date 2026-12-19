@@ -34,15 +34,15 @@
    if(item){
      if(item.pool===data.pool.id&&data.me.confirmed===item.stake){
        if(!item.gift&&!wallet.debit(item.stake))throw Error("Недостаточно средств");
-       local.pool=item.pool;local.gift=item.gift;
        parent.postMessage({type:"training:round"},location.origin);
      }
      delete local.pending;
      save();
    }
-   if(data.payment&&local.ack!==data.payment.id){
-     if(!local.gift&&local.pool===data.payment.id)wallet.credit(data.payment.amount);
-     local.ack=data.payment.id;save();
+   // Yutuqni server hamyonga yozadi. Bu yerda faqat tasdiq yuboriladi, aks holda
+   // ikkinchi qurilma o'zi qo'ymagan yutuqni "olib qo'ygan" bo'lib qolardi.
+   if(data.credited&&local.ack!==data.credited.id){
+     local.ack=data.credited.id;save();
    }
    return data;
  }

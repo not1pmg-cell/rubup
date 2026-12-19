@@ -8,19 +8,43 @@ const countdownSeconds=30;
 const geometry={width:1000,height:560,puck_r:22};
 const palette=["#43deb0","#88aaff","#e964a4","#ffd166","#34bfea","#b984f9","#ffa758","#cbeb64"];
 let room,version=0,cells,saveRoom=()=>{};
+const history=[];              // o'ynalgan raundlar, yangisi birinchi
+const HISTORY_MAX=20;
 function persist(){
  // The private checkpoint lives only in the service data file, never in the pool response.
  const players=room.players.map(({avatar,ops,...p})=>({...p,ops:[...ops]}));
- saveRoom({room:{...room,players},pending:[...pending],winningSlot});
+ saveRoom({room:{...room,players},pending:[...pending],winningSlot,history});
 }
 function resume(checkpoint,save){
  saveRoom=save;
+ if(Array.isArray(checkpoint?.history))history.push(...structuredClone(checkpoint.history).slice(0,HISTORY_MAX));
  if(!checkpoint?.room)return;
  room=structuredClone(checkpoint.room);
  for(const p of room.players)p.ops=new Map(p.ops);
  winningSlot=checkpoint.winningSlot;
  for(const [id,row] of checkpoint.pending)pending.set(id,row);
  cells=null;
+}
+// O'ynalgan raund tarixga yoziladi. `uid` faqat serverda qoladi: javobda
+// o'sha o'yinchining o'zi "Вы" bo'lib ko'rinadi, boshqalar qisqargan nom bilan.
+function archive(at){
+ if(!room.players.length)return;
+ const pot=room.pot;
+ const roster=room.players.map((p,slot)=>({
+   uid:p.id,user_id:p.user_id,name:p.name,initials:p.initials,tint:p.tint,avatar:photo({id:p.id},false),
+   amount:p.amount,share:pot?p.amount/pot:0,won:!room.cancelled&&slot===room.winner_slot
+ }));
+ const winner=roster.find(r=>r.won);
+ history.unshift({id:room.id,at:Math.floor(at/1000),pot,payout:room.cancelled?0:room.payout,
+   cancelled:!!room.cancelled,players:roster.length,
+   winner:winner?.name||"",winner_uid:winner?.uid||"",winner_tint:winner?.tint||"",roster});
+ history.length=Math.min(history.length,HISTORY_MAX);
+}
+// Javobda shaxsiy id'lar ko'rinmaydi.
+function historyFor(id){
+ return history.map(({winner_uid,roster,...round})=>({...round,
+   winner:winner_uid===id?"Вы":round.winner,
+   roster:roster.map(({uid,...player})=>({...player,name:uid===id?"Вы":player.name}))}));
 }
 const pending=new Map();
 function fresh(now){
@@ -48,6 +72,14 @@ function launch(){
  winningSlot=slot;persist();
 }
 let winningSlot=null,recordWin=()=>{};
+// Yutuq va bekor qilingan raund qaytarimi server hamyoniga yoziladi.
+// Sovg'a bilan qo'yilgan ulush pulda qaytmaydi — u inventarga qaytadi.
+const payoutListeners=[];
+function payout(id,amount,round,kind){
+ for(const listener of payoutListeners){
+   try{listener(String(id),amount,round,kind)}catch(e){console.error("[arena] payout:",e.message)}
+ }
+}
 function rotate(now){
  if(!room)room=fresh(now);
  if(room.phase==="countdown"&&now>=room.ends)launch();
@@ -67,7 +99,9 @@ function rotate(now){
      // A waiting player can be offline when the second participant arrives.
      // Keep their single unacknowledged training result across restarts.
      if(amount)pending.set(x.id,{id:room.id,amount});
+     if(amount&&!x.gift)payout(x.id,amount,room.id,room.cancelled?"refund":"win");
    });
+   archive(room.ends);
    room.ends=now+6500;persist();
  }
  if(room.phase==="settled"&&now>=room.ends){room=fresh(now);cells=null;persist()}
@@ -90,7 +124,8 @@ function arena(user,body,now=Date.now()){
    if(previous!=null&&previous!==amount)return {error:"Сумма ставки изменилась"};
    if(previous==null){
      if(!me){
-       if(room.players.length>=palette.length||pending.has(id))return {error:"Дождитесь следующего раунда"};
+       // Yutuq serverda yozilgan: tasdiq kutib o'yinchini keyingi raunddan to'smaymiz.
+       if(room.players.length>=palette.length)return {error:"Дождитесь следующего раунда"};
        const initials=Array.from((user.first_name||"•").replace(/[^\p{L}\p{N}]/gu,""))[0]||"•";
        me={id,ops:new Map(),gift:body.gift===true,user_id:randomBytes(6).readUIntBE(0,6),name:initials+"•••",initials,amount:0,tint:palette[room.players.length]};
        room.players.push(me);
@@ -120,8 +155,10 @@ function arena(user,body,now=Date.now()){
    return {...p,avatar:photo({id},false),share:p.amount/room.pot,circle,polygon};
  });
  const payment=pending.get(id);
- return {version:++version,arena:geometry,history:[],payment:payment&&{id:payment.id,amount:payment.amount},
+ // `credited`: server balansga allaqachon yozgan. Eski mijoz bu maydonni bilmaydi,
+ // shuning uchun u yutuqni ikkinchi marta qo'sha olmaydi.
+ return {version:++version,arena:geometry,history:historyFor(id),credited:payment&&{id:payment.id,amount:payment.amount},
    pool:{...room,stakes:[...room.stakes],players,remaining:Math.max(0,(room.ends-now)/1000),duration:room.phase==="spinning"?spinSeconds:room.phase==="countdown"?countdownSeconds:room.phase==="settled"?6.5:0,need_players:Math.max(0,2-players.length)},
    me:{confirmed:me?.ops.get(body.op)||0,user_id:me?.user_id||0,amount:me?.amount||0,won:!!me&&room.players[room.winner_slot]===me}};
 }
-module.exports={arena,resume,onWinner(fn){recordWin=fn}};
+module.exports={arena,resume,onWinner(fn){recordWin=fn},onPayout(fn){payoutListeners.push(fn)}};

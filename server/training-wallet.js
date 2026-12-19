@@ -53,10 +53,20 @@ function settle(u, rate, op) {
   return "saved";
 }
 
+// Umumiy xonadan (Arena) kelgan to'lov: summa rublda, serverda hisoblanadi.
+// Mijoz o'zi yozmaydi — shu sababli ikki qurilmada balans bir xil qoladi.
+function credit(u, rate, rub) {
+  const w = wallet(u, rate);
+  const cents = Math.round(Math.abs(Number(rub) || 0) * 100);
+  if (!Number.isSafeInteger(cents) || cents <= 0) return 0;
+  apply(u, rate, Math.min(limit, w.cents + cents));
+  return cents;
+}
+
 // Admin balansni nolga tushiradi. Versiya o'sadi, shuning uchun ochiq qurilmalar
 // o'z eski qiymatini emas, serverdagi nolni qabul qiladi.
 function reset(u, rate) {
   apply(u, rate, 0);
 }
 
-module.exports = {snapshot, award, settle, reset};
+module.exports = {snapshot, award, settle, reset, credit};

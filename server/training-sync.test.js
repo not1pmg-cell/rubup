@@ -150,6 +150,33 @@ test("1 TON and 100 Stars each credit 1000 TON, even if the claim response is lo
   }
 });
 
+test("an arena win is written by the server, so both devices show the same balance",async()=>{
+  const phone=await device(470,"phone"),pc=await device(470,"pc");
+  const {arena}=require("./arena");
+  await phone.claim();await pc.claim();
+  phone.wallet.set(500);
+  await phone.refresh();
+  await pc.refresh();
+  assert.equal(pc.wallet.get(),500);
+  const me={id:470,first_name:"Test"},rival={id:471,first_name:"Rival"};
+  await api(471,"join")("access",{accept:true});
+  const pool=arena(me,{},1000000).pool.id;
+  arena(me,{pool,action:"bet",stake:100,op:"mine"},1000100);
+  arena(rival,{pool,action:"bet",stake:100,op:"other"},1000200);
+  const settled=arena(me,{},1045000);
+  assert.equal(settled.pool.phase,"settled");
+  assert.equal(settled.history[0].pot,200);
+  // stavka telefonda yechiladi, yutuq esa serverda yoziladi
+  phone.wallet.set(400);
+  await phone.refresh();
+  await pc.refresh();
+  await phone.refresh();
+  const expected=settled.me.won?600:400;
+  assert.equal(phone.wallet.get(),expected);
+  assert.equal(pc.wallet.get(),expected);
+  assert.equal(JSON.parse(fs.readFileSync(file,"utf8")).users[470].trainingWallet.cents,expected*100);
+});
+
 test("two devices rebase only pending changes, never repeat a saved play after an interrupted response",async()=>{
   const phone=await device(430,"a"),pc=await device(430,"b");
   db.users[430].pending.push({ton:10,label:"test"});
