@@ -73,6 +73,10 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.deepEqual((await call("claim",12)).credits,[]);
  await onAdminButton(91,"a:simulate");await message(91,"12 100 STARS");
  assert.equal((await call("claim",12)).credits[0].ton,1000);
+ // eski versiyadan qolgan tasdiqlangan so'rov bir marta beriladi
+ db.users[12].practiceRequest={currency:"STARS",units:500,credit:75,status:"approved",key:"legacy"};
+ assert.equal((await call("claim",12)).credits[0].ton,75);
+ assert.deepEqual((await call("claim",12)).credits,[]);
  // ---- haqiqiy depozit: kurs, hamyon, Stars invoice va TON tushumi ----
  const deposit=require("./deposit");
  const {creditDeposit}=require("./server");

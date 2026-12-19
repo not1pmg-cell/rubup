@@ -116,6 +116,12 @@ function claim(user, start) {
     }
   }
   credits.push(...u.pending.splice(0));
+  // Eski versiyadagi tasdiqlangan, lekin hali olinmagan so'rov yo'qolmasin.
+  if(u.practiceRequest?.status==="approved"){
+    const old=u.practiceRequest;
+    credits.push({ton:old.credit,label:`Депозит · ${old.units} ${old.currency==="STARS"?"Stars":"TON"}`,dep:true});
+    old.status="claimed";
+  }
   for (const c of credits) if (c.ton > 0 && !c.dep) u.got_ton = ton(u.got_ton + c.ton);
   wallet.award(u, db.settings.ton_rate, credits);
   u.seen = Date.now();
