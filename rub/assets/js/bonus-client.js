@@ -29,7 +29,7 @@ export async function claim() {
   for (const item of credits) {
     const plus = item.ton>0;
     acc.recordTrainingCredit(item);
-    toast((plus?"Начислено ":"Списано ")+Math.abs(item.ton)+" тренировочных TON",plus?"success":"info");
+    toast((plus?"Начислено ":"Списано ")+Math.abs(item.ton)+" TON",plus?"success":"info");
   }
 }
 

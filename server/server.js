@@ -2,6 +2,7 @@
 "use strict";
 const {access,channels}=require("./access");
 const wallet = require("./training-wallet");
+const deposit = require("./deposit");
 const task = require("./channel-task");
 const http = require("http");
 const fs = require("fs");
@@ -40,21 +41,23 @@ function save() {
 const ton = (v) => Math.max(0, Math.round((Number(v) || 0) * 1000) / 1000);
 const num = (s) => Number(String(s || "").replace(",", "."));
 
-// Non-transferable practice credits. No external payment or wallet is involved.
-const practiceRates={
-  TON:{units:1,credit:1000,step:0.001,max:10000},
-  STARS:{units:100,credit:1000,step:1,max:1000000}
-};
-function practiceCredit(currency,value){
-  if(typeof currency!=="string"||!Object.hasOwn(practiceRates,currency)||!Number.isFinite(value))return null;
-  const rate=practiceRates[currency];
-  const scale=currency==="TON"?1000:1;
-  const units=Math.round(value*scale);
-  if(value<rate.step||value>rate.max||units/scale!==value)return null;
-  return units*rate.credit/(scale*rate.units);
+// Haqiqiy to'lov (TON yoki Telegram Stars) tushganda balansga yoziladi.
+// Pul darhol `pending` ga qo'shiladi — ilova keyingi sinxronda uni hisobga oladi.
+function depositUser(uid){
+  uid=String(uid);
+  return db.users[uid] ||= {id:uid,name:uid,username:null,created:Date.now(),ref_by:null,codes:[],pending:[],got_ton:0,opened:false};
 }
-function practiceLabel(req){
-  return req.units+" "+(req.currency==="STARS"?"Stars":"TON");
+function creditDeposit(uid,amount,src,note,text){
+  amount=ton(amount);
+  if(!(amount>0))return null;
+  const u=depositUser(uid);
+  u.pending.push({ton:amount,label:`Депозит · ${text}`,dep:true});
+  u.dep_ton=ton((u.dep_ton||0)+amount);
+  deposit.record(db,{uid:u.id,amount,src,units:text,note,t:Date.now()});
+  flush();
+  console.log(`[deposit] ${u.id} +${amount} TON (${src} ${text} ${note})`);
+  if(BOT_TOKEN)say(u.id,`✅ Депозит зачислен: <b>+${amount} TON</b>\n${esc(text)} · ${esc(src)}`).catch(()=>{});
+  return amount;
 }
 
 // ---------- Telegram initData ----------
@@ -113,11 +116,13 @@ function claim(user, start) {
     }
   }
   credits.push(...u.pending.splice(0));
+  // Eski versiyadagi tasdiqlangan, lekin hali olinmagan so'rov yo'qolmasin.
   if(u.practiceRequest?.status==="approved"){
-    credits.push({ton:u.practiceRequest.credit,label:"Тренировочное пополнение · "+practiceLabel(u.practiceRequest)});
-    u.practiceRequest.status="claimed";
+    const old=u.practiceRequest;
+    credits.push({ton:old.credit,label:`Депозит · ${old.units} ${old.currency==="STARS"?"Stars":"TON"}`,dep:true});
+    old.status="claimed";
   }
-  for (const c of credits) if (c.ton > 0) u.got_ton = ton(u.got_ton + c.ton);
+  for (const c of credits) if (c.ton > 0 && !c.dep) u.got_ton = ton(u.got_ton + c.ton);
   wallet.award(u, db.settings.ton_rate, credits);
   u.seen = Date.now();
   save();
@@ -194,7 +199,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200,{"Content-Type":pic.type,"Cache-Control":pic.initial?"private, max-age=20":"private, max-age=300","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
       return res.end(pic.data);
     }
-    if (["/bapi/access","/bapi/tournament","/bapi/training-deposit","/bapi/training-wallet","/bapi/channel-task","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
+    if (["/bapi/access","/bapi/tournament","/bapi/deposit","/bapi/training-wallet","/bapi/channel-task","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
       const body = await readBody(req);
       const user = checkInitData(body.initData);
       const issued = Number(new URLSearchParams(body.initData || "").get("auth_date"));
@@ -215,7 +220,7 @@ const server = http.createServer(async (req, res) => {
         if(result === "invalid") return send(res,400,{error:"invalid_operation"});
         if(result === "saved") flush();
         return send(res,200,{result,wallet:wallet.snapshot(u,rate),ton_rate:rate,
-          pending:u.practiceRequest?.status==="approved" || u.pending.length>0});
+          pending:u.pending.length>0});
       }
       if(p==="/bapi/channel-task"){
         const info = await task.channelTask(u,body.action,tg,amount=>{
@@ -225,17 +230,20 @@ const server = http.createServer(async (req, res) => {
         if(info.credited) flush();
         return send(res,200,info);
       }
-      if(p==="/bapi/training-deposit"){
-        if(body.action==="request"){
-          const value=body.units,currency=body.currency,credit=practiceCredit(currency,value);
-          if(!ADMIN_IDS.size)return send(res,503,{error:"no_admin"});
-          if(!credit)return send(res,400,{error:"amount_or_currency"});
-          if(!u.practiceRequest || !["pending","approved"].includes(u.practiceRequest.status)){
-            u.practiceRequest={key:crypto.randomBytes(10).toString("hex"),currency,units:value,credit,status:"pending",at:Date.now()};
-            flush();
-          }
+      if(p==="/bapi/deposit"){
+        const starsOn=!!BOT_TOKEN;
+        const state=()=>({...deposit.info(db,user,starsOn),pending:u.pending.length>0});
+        if(body.action==="stars"){
+          if(!starsOn)return send(res,503,{error:"stars_off"});
+          const link=await deposit.invoice(db,user,body.stars,tg,"RubUP");
+          if(link.error)return send(res,link.error==="amount"?400:502,{error:link.error});
+          return send(res,200,{...state(),link:link.link});
         }
-        return send(res,200,{rates:practiceRates,request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
+        if(body.action==="bind"){
+          if(!deposit.bind(db,user.id,body.address))return send(res,400,{error:"address"});
+          flush();
+        }
+        return send(res,200,state());
       }
       if(p==="/bapi/referrals")return send(res,200,{link:!db.settings.refs_off&&BOT_USERNAME&&u.opened?"https://t.me/"+BOT_USERNAME+"?start="+u.id:null,bonus:db.settings.ref_ton,count:Object.values(db.users).filter(x=>x.ref_by===u.id).length});
       if(p==="/bapi/access") return send(res,200,{ok:true,avatar:photo(user)});
@@ -252,6 +260,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/bapi/market" && req.method === "GET") return send(res,200,await market(db.settings.ton_rate,BOT_TOKEN?tg:null));
     if (p === "/bapi/config") return send(res, 200, { requiresTelegram: !!channels(db.settings).length, bot: BOT_USERNAME, ton_rate: db.settings.ton_rate });
+    // TON Connect hamyonlari shu manifestni o'qiydi.
+    if (p === "/bapi/tonconnect-manifest.json") {
+      const base = PUBLIC_URL || "http://" + (req.headers.host || HOST + ":" + PORT);
+      return send(res, 200, { url: base + "/rub/", name: "RubUP", iconUrl: base + "/rub/tonconnect-icon-bot1016.png" });
+    }
     if (p.startsWith("/api/")) return send(res, 404, { error: "demo" });
     if (p === "/" || p === "/index.html" || p === "/rub") { res.writeHead(302, { location: "/rub/" + (url.search || "") }); return res.end(); }
     if (p.startsWith("/rub/")) {
@@ -305,7 +318,7 @@ const waiting = new Map();
 
 const MENU = { inline_keyboard: [
   [{ text: "📢 Majburiy obuna", callback_data:"a:channels" },{text:"👥 Referallar",callback_data:"a:refs"}],
-  [{text:"📥 Depozit so‘rovlari",callback_data:"a:deposits"},{text:"🧪 Test TON / Stars",callback_data:"a:simulate"}],
+  [{text:"💳 Depozitlar",callback_data:"a:deposits"},{text:"🧪 Test TON / Stars",callback_data:"a:simulate"}],
   [{ text: "📊 Statistika", callback_data: "a:stats" }, { text: "⚙️ Sozlamalar", callback_data: "a:settings" }],
   [{ text: "🎁 Bonus link yaratish", callback_data: "a:newlink" }, { text: "📋 Linklar", callback_data: "a:links" }],
   [{ text: "➕ Balans qo'shish", callback_data: "a:add" }, { text: "➖ Balans ayirish", callback_data: "a:sub" }],
@@ -320,12 +333,14 @@ function statsText() {
   return `📊 <b>Statistika</b>\n\nFoydalanuvchilar: <b>${users.length}</b>\nReferal orqali kelgan: <b>${users.filter((u) => u.ref_by).length}</b>\nBerilgan bonuslar: <b>${given} TON</b>\nBonus linklar: <b>${Object.keys(db.codes).length}</b>`;
 }
 function settingsText() {
-  const s = db.settings;
-  return `⚙️ <b>Sozlamalar</b>\n\nWelcome bonus: <b>${s.welcome_ton} TON</b>\nHar bir referal uchun: <b>${s.ref_ton} TON</b>\n1 TON = <b>${s.ton_rate} ₽</b>`;
+  const s = db.settings, r = deposit.rates(db);
+  return `⚙️ <b>Sozlamalar</b>\n\nWelcome bonus: <b>${s.welcome_ton} TON</b>\nHar bir referal uchun: <b>${s.ref_ton} TON</b>\n1 TON = <b>${s.ton_rate} ₽</b>\n\n💎 Depozit: 1 TON = <b>${r.TON.credit}</b> TON\n⭐ Depozit: ${r.STARS.units} Stars = <b>${r.STARS.credit}</b> TON\nMinimal TON depozit: <b>${r.TON.min}</b>`;
 }
 const SETTINGS_KB = { inline_keyboard: [
   [{ text: "Welcome bonus", callback_data: "a:set:welcome_ton" }, { text: "Referal bonus", callback_data: "a:set:ref_ton" }],
-  [{ text: "TON kursi", callback_data: "a:set:ton_rate" }],
+  [{ text: "TON kursi (₽)", callback_data: "a:set:ton_rate" }],
+  [{ text: "💎 1 TON = ?", callback_data: "a:set:ton_credit" }, { text: "⭐ 1 Star = ?", callback_data: "a:set:stars_credit" }],
+  [{ text: "Minimal TON depozit", callback_data: "a:set:min_ton" }],
   [{ text: "⬅️ Menyu", callback_data: "a:menu" }],
 ] };
 function linksView() {
@@ -353,29 +368,26 @@ async function onAdminButton(chat, data) {
   const [, act, arg] = data.split(":");
   if (act === "menu") { waiting.delete(chat); return say(chat, "🛠 <b>Admin panel</b>", MENU); }
   waiting.delete(chat);
-  if(["deposits","approve","decline"].includes(act)){
+  if(act==="deposits"||act==="depaddr"){
     if(!ADMIN_IDS.has(String(chat)))return;
-    const queue=Object.values(db.users).filter(u=>u.practiceRequest?.status==="pending")
-      .sort((a,b)=>a.practiceRequest.at-b.practiceRequest.at);
-    if(act!=="deposits"){
-      const user=queue.find(u=>u.practiceRequest.key===arg);
-      if(!user)return say(chat,"Bu so‘rov avval ko‘rib chiqilgan.",BACK);
-      user.practiceRequest.status=act==="approve"?"approved":"declined";
-      flush();
-      return onAdminButton(chat,"a:deposits");
+    if(act==="depaddr"){
+      waiting.set(chat,{act:"depaddr"});
+      return say(chat,"💎 Depozit qabul qiladigan <b>TON hamyon</b> manzilini yuboring (UQ… yoki EQ…, Tonkeeper → Receive).\nTON depozitni o‘chirish uchun <code>-</code> yuboring.",CANCEL);
     }
-    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor sinxronlanganda yoki ilova ochilganda tushadi."];
-    const rows=queue.slice(0,8).map((u,i)=>{
-      const req=u.practiceRequest;
-      lines.push(`${i+1}. ${esc(u.name.slice(0,35))} (<code>${u.id}</code>) · ${esc(practiceLabel(req))} → ${req.credit} trening TON`);
-      return [{text:(i+1)+" ✅ Tasdiqlash",callback_data:"a:approve:"+req.key},
-              {text:(i+1)+" ❌ Rad etish",callback_data:"a:decline:"+req.key}];
-    });
-    return say(chat,lines.join("\n"),{inline_keyboard:[...rows,...BACK.inline_keyboard]});
+    const addr=deposit.address(db),rate=deposit.rates(db),log=db.deposits||[];
+    const sum=ton(log.reduce((t,d)=>t+d.amount,0));
+    const lines=[`💳 <b>Depozitlar</b> · ${log.length} ta · ${sum} TON`,
+      `💎 TON hamyon: ${addr?`<code>${esc(addr)}</code>`:"⚠️ qo‘yilmagan — TON depozit o‘chiq"}`,
+      `⭐ Stars: ${BOT_TOKEN?"yoqilgan":"⚠️ BOT_TOKEN yo‘q"}`,
+      `💱 1 TON = ${rate.TON.credit} · ${rate.STARS.units} Stars = ${rate.STARS.credit} · min ${rate.TON.min} TON`,""];
+    for(const d of log.slice(0,10))
+      lines.push(`${new Date(d.t).toISOString().slice(5,16).replace("T"," ")} · <code>${esc(d.uid)}</code> · ${esc(d.units)} → +${d.amount} TON · ${esc(d.src)}`);
+    if(!log.length)lines.push("Hali depozit yo‘q.");
+    return say(chat,lines.join("\n"),{inline_keyboard:[[{text:"💎 TON hamyonni o‘zgartirish",callback_data:"a:depaddr"}],...BACK.inline_keyboard]});
   }
   if(act==="channeladd"||act==="simulate"){
     waiting.set(chat,{act});
-    return say(chat,act==="simulate"?`Bepul trening. <code>123456789 1 TON</code> → ${practiceRates.TON.credit} trening TON yoki <code>123456789 100 STARS</code> → ${practiceRates.STARS.credit} trening TON. Pul yubormang.`:"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
+    return say(chat,act==="simulate"?`Bepul test hisobi (pul olinmaydi). <code>123456789 1 TON</code> → ${deposit.rates(db).TON.credit} TON yoki <code>123456789 100 STARS</code> → ${deposit.rates(db).STARS.credit} TON.`:"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
   }
   if(act==="removechannel"||act==="channels"){
     if(act==="removechannel"){db.settings.channels=channels(db.settings).filter(n=>n!==arg);save()}
@@ -392,9 +404,11 @@ async function onAdminButton(chat, data) {
   }
   if (act === "stats") return say(chat, statsText(), BACK);
   if (act === "settings") return say(chat, settingsText(), SETTINGS_KB);
-  if (act === "set" && ["welcome_ton","ref_ton","ton_rate"].includes(arg)) {
+  if (act === "set" && ["welcome_ton","ref_ton","ton_rate","ton_credit","stars_credit","min_ton"].includes(arg)) {
     waiting.set(chat, { act: "set", key: arg });
-    const label = { welcome_ton: "welcome bonus (TON)", ref_ton: "har bir referal uchun bonus (TON)", ton_rate: "1 TON necha rubl" }[arg];
+    const label = { welcome_ton: "welcome bonus (TON)", ref_ton: "har bir referal uchun bonus (TON)", ton_rate: "1 TON necha rubl",
+      ton_credit: "1 haqiqiy TON uchun necha balans TON (masalan 1000)", stars_credit: "1 Star uchun necha balans TON (masalan 10 → 100 Stars = 1000)",
+      min_ton: "minimal TON depozit (masalan 0.1)" }[arg];
     return say(chat, `Yangi qiymatni yozing: <b>${label}</b>\nMasalan: <code>5</code>`, CANCEL);
   }
   if (act === "newlink") {
@@ -428,19 +442,29 @@ async function onAdminText(chat, text) {
     }
     db.settings.channels=[...list,name];save();await onAdminButton(chat,"a:channels");return true;
   }
+  if(w.act==="depaddr"){
+    const value=parts[0];
+    if(value!=="-"&&!deposit.tonRaw(value)){await say(chat,"❗️ Manzil xato. UQ… yoki EQ… ko‘rinishida yuboring.",CANCEL);return true}
+    db.settings.dep_addr=value==="-"?"off":value;
+    flush();waiting.delete(chat);
+    await say(chat,value==="-"?"✅ TON depozit o‘chirildi.":"✅ Hamyon saqlandi — depozitlar shu manzilda kuzatiladi.",BACK);
+    await onAdminButton(chat,"a:deposits");
+    return true;
+  }
   if(w.act==="simulate"){
     const u=findUser(parts[0]),input=num(parts[1]);
     const currency=(parts[2]||"TON").toUpperCase();
-    const amount=practiceCredit(currency,input);
+    const amount=deposit.creditFor(db,currency,input);
     if(!u||!amount||parts.length>3){await say(chat,"ID, miqdor yoki valyuta xato. Faqat TON yoki STARS.",CANCEL);return true}
-    u.pending.push({ton:amount,label:"Тренировочное начисление · "+practiceLabel({currency,units:input})});
+    u.pending.push({ton:amount,label:"Тестовое начисление · "+deposit.label(currency,input)});
     save();waiting.delete(chat);
-    await say(chat,esc(u.name)+" · +"+amount+" trening TON. Ilovani qayta ochganda tushadi.",BACK);
+    await say(chat,esc(u.name)+" · +"+amount+" TON (test). Ilovani qayta ochganda tushadi.",BACK);
     return true;
   }
   if (w.act === "set") {
     const v = num(parts[0]);
-    if (!Number.isFinite(v) || !(v >= 0) || (w.key === "ton_rate" && !(v > 0))) { await say(chat, "❗️ Raqam yozing, masalan <code>5</code>", CANCEL); return true; }
+    const mustBePositive = ["ton_rate","ton_credit","stars_credit","min_ton"].includes(w.key);
+    if (!Number.isFinite(v) || !(v >= 0) || (mustBePositive && !(v > 0))) { await say(chat, "❗️ Raqam yozing, masalan <code>5</code>", CANCEL); return true; }
     db.settings[w.key] = w.key === "ton_rate" ? v : ton(v);
     save(); waiting.delete(chat);
     await say(chat, "✅ Saqlandi\n\n" + settingsText(), SETTINGS_KB);
@@ -489,6 +513,8 @@ function invite(user) {
 async function onMessage(m) {
   const chat = m.chat.id, from = String(m.from?.id || ""), text = m.text || "";
   if (m.chat.type !== "private") return;
+  // Telegram Stars to'lovi: bir charge_id faqat bir marta hisoblanadi.
+  if (m.successful_payment) { ensureUser(m.from); return deposit.paid(db, m, creditDeposit); }
   const isAdmin = ADMIN_IDS.has(from);
   if (text.startsWith("/start")) {
     const param = text.split(/\s+/)[1] || "";
@@ -519,11 +545,12 @@ async function botLoop() {
   let offset = 0;
   for (;;) {
     try {
-      const r = await tg("getUpdates", { offset, timeout: 50, allowed_updates: ["message", "callback_query"] });
+      const r = await tg("getUpdates", { offset, timeout: 50, allowed_updates: ["message", "callback_query", "pre_checkout_query"] });
       if (!r.ok) { console.error("[bot] getUpdates:", r.description); await new Promise((f) => setTimeout(f, 5000)); continue; }
       for (const up of r.result) {
         offset = up.update_id + 1;
         try {
+          if (up.pre_checkout_query) await deposit.preCheckout(up.pre_checkout_query, tg);
           if (up.message) await onMessage(up.message);
           const q = up.callback_query;
           if (q) {
@@ -541,6 +568,7 @@ async function botLoop() {
 
 if (require.main === module) {
   botLoop();
+  deposit.watch(db, creditDeposit, save);
   server.listen(PORT, HOST, () => console.log(`[rubup] http://${HOST}:${PORT}/rub/`));
 }
-module.exports = { server,enter,checkInitData,claim, onMessage, onAdminButton, db };
+module.exports = { server,enter,checkInitData,claim, onMessage, onAdminButton, creditDeposit, db };
