@@ -131,19 +131,19 @@ test("single subscription reward across concurrent tabs, lost confirmation and r
   assert.equal(snapshot(saved,284.5).cents,2845000);
 });
 
-test("1 TON and 100 Stars each yield 15 training TON after admin approval, even if claim response is lost",async()=>{
+test("1 TON and 100 Stars each yield 1000 training TON after admin approval, even if claim response is lost",async()=>{
   const phone=await device(420,"phone"),pc=await device(420,"pc");
   await phone.claim();await pc.claim();
   for (const [currency,units] of [["TON",1],["STARS",100]]){
     const {request}=await phone.call("training-deposit",{action:"request",currency,units});
-    assert.equal(request.credit,15);
+    assert.equal(request.credit,1000);
     await onAdminButton(92,"a:approve:"+request.key);
     assert.equal(await pc.refresh(),true);
     phone.lost="claim";
     await assert.rejects(phone.claim(),/lost reply/);
     assert.deepEqual(await phone.claim(),[]);
     await pc.refresh();
-    const expected=currency==="TON"?4267.5:8535;
+    const expected=currency==="TON"?284500:569000;
     for(const client of [phone,pc])assert.equal(client.wallet.get(),expected);
   }
 });
@@ -182,4 +182,21 @@ test("both tabs check with Telegram after an await and never double-award",async
   const verify=()=>channelTask(u,"check",async()=>({ok:true,result:{status:"restricted",is_member:true}}),amount=>grants+=amount);
   await Promise.all([verify(),verify()]);
   assert.equal(grants,100);
+});
+
+test("changing the practice rate preserves the amount on pending requests",async()=>{
+  const user=await device(460,"earlier-session");
+  await user.claim();
+  db.users[460].practiceRequest={currency:"TON",units:1,credit:15,status:"pending",key:"before-update"};
+  const prior=await user.call("training-deposit",{action:"status"});
+  assert.equal(prior.rates.TON.credit,1000);
+  assert.equal(prior.rates.STARS.credit,1000);
+  assert.equal(prior.request.credit,15);
+  await onAdminButton(92,"a:approve:before-update");
+  const credits=await user.claim();
+  assert.equal(credits[0].ton,15);
+  assert.equal(user.wallet.get(),4267.5);
+  const next=await user.call("training-deposit",{action:"request",currency:"STARS",units:100});
+  assert.equal(next.request.credit,1000);
+  assert.equal(next.request.status,"pending");
 });

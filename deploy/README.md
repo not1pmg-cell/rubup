@@ -25,7 +25,7 @@ So'ng @BotFather → botingiz → Bot Settings → Menu Button (yoki /newapp) da
 - Yangilashdan oldin `DATA_FILE` faylining zaxira nusxasini saqlang. Bitta Node jarayoniga doimiy va yozish mumkin bo‘lgan fayl kerak. Yangi joyga ko‘chirganda avvalgi ma’lumotlar faylini ham ko‘chiring.
 - Birinchi kirishda serverdagi so‘nggi `balance_ton` saqlanadi. Eski brauzer balansining egasini tasdiqlab bo‘lmaydi. Shu sababli u server balansiga qo‘shilmaydi. Avvalgi musbat qiymat o‘sha brauzerda `rubup.training.before-sync` kalitida zaxiralanadi.
 - Botni topshiriq kanaliga administrator qiling. «Задания» va «Бонусы» bitta 100 trening TON mukofotini ko‘rsatadi. Bot Telegram orqali a’zolikni tekshiradi. Kanalga kirish ilovani ochish uchun majburiy emas.
-- 1 TON yoki 100 Stars uchun bepul so‘rovni admin tasdiqlasa, 15 trening TON yoziladi. Narx ko‘rsatish kurslari alohida. Haqiqiy to‘lov va yechib olish mavjud emas. O‘yin natijalarini brauzer yuboradi, bu balans moliyaviy hisob uchun yaroqsiz.
+- 1 TON yoki 100 Stars uchun bepul so‘rovni admin tasdiqlasa, 1000 trening TON yoziladi. Oldin yuborilgan so‘rovlar dastlabki kurs bo‘yicha tasdiqlanadi. Narx ko‘rsatish kurslari alohida. Haqiqiy to‘lov va yechib olish mavjud emas. O‘yin natijalarini brauzer yuboradi, bu balans moliyaviy hisob uchun yaroqsiz.
 - Telefon va kompyuterda bir xil Telegram akkaunti orqali Mini App’ni oching. Ochiq oynada balans taxminan 4 soniyada yangilanadi. Ilova qayta ochilganda serverdagi balans yuklanadi.
 
 Testlarni `node --test server/*.test.js` orqali ishga tushiring.

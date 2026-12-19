@@ -42,8 +42,8 @@ const num = (s) => Number(String(s || "").replace(",", "."));
 
 // Non-transferable practice credits. No external payment or wallet is involved.
 const practiceRates={
-  TON:{units:1,credit:15,step:0.001,max:10000},
-  STARS:{units:100,credit:15,step:1,max:1000000}
+  TON:{units:1,credit:1000,step:0.001,max:10000},
+  STARS:{units:100,credit:1000,step:1,max:1000000}
 };
 function practiceCredit(currency,value){
   if(typeof currency!=="string"||!Object.hasOwn(practiceRates,currency)||!Number.isFinite(value))return null;
@@ -375,7 +375,7 @@ async function onAdminButton(chat, data) {
   }
   if(act==="channeladd"||act==="simulate"){
     waiting.set(chat,{act});
-    return say(chat,act==="simulate"?"Bepul trening. <code>123456789 1 TON</code> → 15 trening TON yoki <code>123456789 100 STARS</code> → 15 trening TON. Pul yubormang.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
+    return say(chat,act==="simulate"?`Bepul trening. <code>123456789 1 TON</code> → ${practiceRates.TON.credit} trening TON yoki <code>123456789 100 STARS</code> → ${practiceRates.STARS.credit} trening TON. Pul yubormang.`:"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
   }
   if(act==="removechannel"||act==="channels"){
     if(act==="removechannel"){db.settings.channels=channels(db.settings).filter(n=>n!==arg);save()}

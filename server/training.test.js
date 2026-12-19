@@ -67,17 +67,17 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  assert.equal((await call("claim",11)).credits[0].ton,2);
  assert.equal((await call("referrals",11)).count,1);
  await onAdminButton(91,"a:simulate");await message(91,"12 1");
- assert.equal((await call("claim",12)).credits[0].ton,15);
+ assert.equal((await call("claim",12)).credits[0].ton,1000);
  assert.deepEqual((await call("claim",12)).credits,[]);
  await onAdminButton(91,"a:simulate");await message(91,"12 100 STARS");
- assert.equal((await call("claim",12)).credits[0].ton,15);
+ assert.equal((await call("claim",12)).credits[0].ton,1000);
  const request=(units,currency="TON")=>call("training-deposit",12,{action:"request",currency,units,credit:1e8});
  for(const currency of ["NFT","RUB","USD","__proto__",null,{}])assert.equal((await request(10,currency)).status,400);
  assert.equal((await call("training-deposit",12,{action:"request",units:2})).status,400);
  assert.equal((await request(1.2,"STARS")).status,400);
  for(const value of [0,-1,0.0001,10001,"1"])assert.equal((await request(value)).status,400);
  const first=(await request(2)).request;
- assert.equal(first.credit,30);
+ assert.equal(first.credit,2000);
  assert.equal((await request(3)).request.key,first.key);
  assert.equal((await call("claim",12)).credits.length,0);
  await onAdminButton(13,"a:approve:"+first.key);
@@ -92,10 +92,10 @@ test("signed access, membership, one-time referral, welcome and simulated credit
  await onAdminButton(91,"a:approve:"+second.key);
  await onAdminButton(91,"a:approve:"+second.key);
  assert.equal((await request(2)).request.status,"approved");
- assert.equal((await call("claim",12)).credits[0].ton,15);
+ assert.equal((await call("claim",12)).credits[0].ton,1000);
  assert.equal((await call("claim",12)).credits.length,0);
  assert.equal((await call("training-deposit",12)).request.status,"claimed");
- for(const [units,currency,credit] of [[100,"STARS",15],[50,"STARS",7.5],[1,"STARS",0.15],[0.125,"TON",1.875],[0.001,"TON",0.015]]){
+ for(const [units,currency,credit] of [[100,"STARS",1000],[50,"STARS",500],[1,"STARS",10],[0.125,"TON",125],[0.001,"TON",1],[1.5,"TON",1500],[250,"STARS",2500]]){
    const req=(await request(units,currency)).request;
    assert.equal(req.credit,credit);assert.equal(req.currency,currency);
    await onAdminButton(91,"a:deposits");
