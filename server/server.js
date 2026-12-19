@@ -1,6 +1,8 @@
 // RubUP: сайт + бонусы + Telegram-бот с админ-панелью. Без внешних зависимостей (Node 18+).
 "use strict";
 const {access,channels}=require("./access");
+const wallet = require("./training-wallet");
+const task = require("./channel-task");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -25,20 +27,22 @@ let db = { settings: { welcome_ton: 0, ref_ton: 0, ton_rate: 284.5 }, users: {},
 try { db = { ...db, ...JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) }; } catch (e) { if(e.code!=="ENOENT") throw e; }
 for (const u of Object.values(db.users)) if (u.opened === undefined) u.opened = true; // старые записи: welcome уже выдан
 let saveTimer = null;
-function save() {
+function flush() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const tmp = DATA_FILE + ".tmp";
-    fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
-    fs.renameSync(tmp, DATA_FILE);
-  }, 200);
+  const tmp = DATA_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 1), {mode:0o600});
+  fs.renameSync(tmp, DATA_FILE);
+  saveTimer = null;
+}
+function save() {
+  if (!saveTimer) saveTimer = setTimeout(flush, 200);
 }
 const ton = (v) => Math.max(0, Math.round((Number(v) || 0) * 1000) / 1000);
 const num = (s) => Number(String(s || "").replace(",", "."));
 
 // Non-transferable practice credits. No external payment or wallet is involved.
 const practiceRates={
-  TON:{units:1,credit:10,step:0.001,max:10000},
+  TON:{units:1,credit:15,step:0.001,max:10000},
   STARS:{units:100,credit:15,step:1,max:1000000}
 };
 function practiceCredit(currency,value){
@@ -93,7 +97,7 @@ function applyRef(u, start) {
 }
 
 // Вызывается сайтом при открытии Mini App.
-function claim(user, start, balanceRub) {
+function claim(user, start) {
   const { u } = ensureUser(user);
   const credits = [];
   if (!u.opened) {
@@ -114,7 +118,7 @@ function claim(user, start, balanceRub) {
     u.practiceRequest.status="claimed";
   }
   for (const c of credits) if (c.ton > 0) u.got_ton = ton(u.got_ton + c.ton);
-  if (Number.isFinite(balanceRub)) u.balance_ton = Math.round((balanceRub / db.settings.ton_rate) * 1000) / 1000;
+  wallet.award(u, db.settings.ton_rate, credits);
   u.seen = Date.now();
   save();
   return credits;
@@ -190,7 +194,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200,{"Content-Type":pic.type,"Cache-Control":pic.initial?"private, max-age=20":"private, max-age=300","Content-Security-Policy":"default-src 'none'; sandbox","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"});
       return res.end(pic.data);
     }
-    if (["/bapi/access","/bapi/tournament","/bapi/training-deposit","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
+    if (["/bapi/access","/bapi/tournament","/bapi/training-deposit","/bapi/training-wallet","/bapi/channel-task","/bapi/presence","/bapi/claim","/bapi/arena","/bapi/rocket","/bapi/referrals"].includes(p) && req.method === "POST") {
       const body = await readBody(req);
       const user = checkInitData(body.initData);
       const issued = Number(new URLSearchParams(body.initData || "").get("auth_date"));
@@ -205,6 +209,22 @@ const server = http.createServer(async (req, res) => {
       // Reattach on the next signed poll after a server restart. No photo links are persisted.
       if(u.photoNotice)allowPhoto(user);
       if(p==="/bapi/tournament")return send(res,200,standings(user));
+      if(p==="/bapi/training-wallet"){
+        const rate = db.settings.ton_rate;
+        const result = body.op === undefined ? "read" : wallet.settle(u, rate, body.op);
+        if(result === "invalid") return send(res,400,{error:"invalid_operation"});
+        if(result === "saved") flush();
+        return send(res,200,{result,wallet:wallet.snapshot(u,rate),ton_rate:rate,
+          pending:u.practiceRequest?.status==="approved" || u.pending.length>0});
+      }
+      if(p==="/bapi/channel-task"){
+        const info = await task.channelTask(u,body.action,tg,amount=>{
+          wallet.award(u,db.settings.ton_rate,[{ton:amount}]);
+          u.got_ton=ton(u.got_ton+amount);
+        });
+        if(info.credited) flush();
+        return send(res,200,info);
+      }
       if(p==="/bapi/training-deposit"){
         if(body.action==="request"){
           const value=body.units,currency=body.currency,credit=practiceCredit(currency,value);
@@ -212,7 +232,7 @@ const server = http.createServer(async (req, res) => {
           if(!credit)return send(res,400,{error:"amount_or_currency"});
           if(!u.practiceRequest || !["pending","approved"].includes(u.practiceRequest.status)){
             u.practiceRequest={key:crypto.randomBytes(10).toString("hex"),currency,units:value,credit,status:"pending",at:Date.now()};
-            save();
+            flush();
           }
         }
         return send(res,200,{rates:practiceRates,request:u.practiceRequest||null,enabled:ADMIN_IDS.size>0});
@@ -223,9 +243,12 @@ const server = http.createServer(async (req, res) => {
       if(p==="/bapi/rocket")return send(res,200,rocket(user,body));
       if(p==="/bapi/arena")return send(res,200,arena(user,body));
       const param=String(new URLSearchParams(body.initData).get("start_param") || body.start || u.start || "").slice(0,64);
-      const result=claim(user,param,Number(body.balance));
+      const result=claim(user,param);
       delete u.start;
-      return send(res,200,{credits:result,ton_rate:db.settings.ton_rate});
+      const rate=db.settings.ton_rate;
+      const state=wallet.snapshot(u,rate);
+      flush();
+      return send(res,200,{credits:result,wallet:state,ton_rate:rate});
     }
     if (p === "/bapi/market" && req.method === "GET") return send(res,200,await market(db.settings.ton_rate,BOT_TOKEN?tg:null));
     if (p === "/bapi/config") return send(res, 200, { requiresTelegram: !!channels(db.settings).length, bot: BOT_USERNAME, ton_rate: db.settings.ton_rate });
@@ -323,7 +346,7 @@ function usersText() {
   const list = Object.values(db.users).sort((a, b) => (b.seen || b.created) - (a.seen || a.created)).slice(0, 15);
   if (!list.length) return "👥 Hali hech kim kirmagan.";
   return "👥 <b>Oxirgi foydalanuvchilar</b>\n\n" + list.map((u) =>
-    `${esc(u.name)}${u.username ? ` @${esc(u.username)}` : ""}\nID: <code>${u.id}</code> · balans: ${u.balance_ton ?? "?"} TON · bonus: ${u.got_ton || 0} TON${u.ref_by ? ` · ref: ${u.ref_by}` : ""}`).join("\n\n");
+    `${esc(u.name)}${u.username ? ` @${esc(u.username)}` : ""}\nID: <code>${u.id}</code> · balans: ${u.trainingWallet ? ton(u.trainingWallet.cents / 100 / db.settings.ton_rate) : (u.balance_ton ?? "?")} TON · bonus: ${u.got_ton || 0} TON${u.ref_by ? ` · ref: ${u.ref_by}` : ""}`).join("\n\n");
 }
 
 async function onAdminButton(chat, data) {
@@ -338,10 +361,10 @@ async function onAdminButton(chat, data) {
       const user=queue.find(u=>u.practiceRequest.key===arg);
       if(!user)return say(chat,"Bu so‘rov avval ko‘rib chiqilgan.",BACK);
       user.practiceRequest.status=act==="approve"?"approved":"declined";
-      save();
+      flush();
       return onAdminButton(chat,"a:deposits");
     }
-    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor depozit menyusida yoki ilova qayta ochilganda tushadi."];
+    const lines=["📥 Trening depozitlari · "+queue.length,"Tasdiqlangan miqdor sinxronlanganda yoki ilova ochilganda tushadi."];
     const rows=queue.slice(0,8).map((u,i)=>{
       const req=u.practiceRequest;
       lines.push(`${i+1}. ${esc(u.name.slice(0,35))} (<code>${u.id}</code>) · ${esc(practiceLabel(req))} → ${req.credit} trening TON`);
@@ -352,7 +375,7 @@ async function onAdminButton(chat, data) {
   }
   if(act==="channeladd"||act==="simulate"){
     waiting.set(chat,{act});
-    return say(chat,act==="simulate"?"Bepul trening. <code>123456789 1 TON</code> → 10 trening TON yoki <code>123456789 100 STARS</code> → 15 trening TON. Pul yubormang.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
+    return say(chat,act==="simulate"?"Bepul trening. <code>123456789 1 TON</code> → 15 trening TON yoki <code>123456789 100 STARS</code> → 15 trening TON. Pul yubormang.":"Botni kanalga admin qiling. Keyin kanal @username yoki https://t.me/username manzilini yuboring.",CANCEL);
   }
   if(act==="removechannel"||act==="channels"){
     if(act==="removechannel"){db.settings.channels=channels(db.settings).filter(n=>n!==arg);save()}

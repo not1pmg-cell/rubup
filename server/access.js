@@ -25,4 +25,4 @@ async function access(db, user, tg, refresh=false) {
   checks.set(user.id,{channels:required,until:now+60000});
   return null;
 }
-module.exports={access,channels};
+module.exports={access,channels,member};

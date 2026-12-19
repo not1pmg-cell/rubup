@@ -52,7 +52,7 @@ export function renderDeposit(root,ctx){
  const presets=[...view.querySelectorAll("[data-value]")];
  const methods=[...view.querySelectorAll("[data-currency]")];
  const values={TON:[1,2,5,10],STARS:[50,100,250,500]};
- let currency="TON",rates={TON:{units:1,credit:10,step:0.001,max:10000},STARS:{units:100,credit:15,step:1,max:1000000}};
+ let currency="TON",rates={TON:{units:1,credit:15,step:0.001,max:10000},STARS:{units:100,credit:15,step:1,max:1000000}};
  let timer,busy=false,locked=false,enabled=false,pending;
  function units(){
    const raw=amount.value.trim().replace(",",".");
@@ -64,7 +64,7 @@ export function renderDeposit(root,ctx){
    const unit=currency==="TON"?"TON":"Stars";
    amount.inputMode=currency==="TON"?"decimal":"numeric";
    el(".td-row b").textContent=unit;
-   el(".td-rate").textContent=locked&&!pending.currency?"Заявка по прежнему курсу":rate.units+" "+unit+" = "+rate.credit+" тренировочных TON";
+   el(".td-rate").textContent=locked&&(!pending.currency||Math.abs(pending.credit-n*rate.credit/rate.units)>1e-8)?"Заявка по прежнему курсу":rate.units+" "+unit+" = "+rate.credit+" тренировочных TON";
    const credit=locked?pending.credit:Math.round(n*rate.credit*1000/rate.units)/1000;
    el("output").textContent=ok?number.format(credit)+" TON":"От "+number.format(rate.step)+" до "+number.format(rate.max)+" "+unit;
    for(const btn of methods){
@@ -92,7 +92,7 @@ export function renderDeposit(root,ctx){
      rates=data.rates||rates;pending=req;enabled=data.enabled;locked=req?.status==="pending"||req?.status==="approved";
      if(locked){currency=req.currency||"TON";amount.value=req.units}
      if(req?.status==="approved"){
-       const client=await import("../bonus-client.js?h=train4");
+       const client=await import("../bonus-client.js?v=sync1");
        await client.claim();
        locked=false;req.status="claimed";
      }

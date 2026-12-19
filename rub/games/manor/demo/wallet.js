@@ -16,15 +16,20 @@
     return 0;
   }
   function write(v){
-    try{ localStorage.setItem(KEY, JSON.stringify({rub:Math.max(0,Math.floor(Number(v)||0)), balance:Math.max(0,Math.floor(Number(v)||0)), updated:Date.now()})); }catch(_){}
+    try{ localStorage.setItem(KEY, JSON.stringify({rub:Math.max(0,Math.round((Number(v)||0)*100)/100), balance:Math.max(0,Math.round((Number(v)||0)*100)/100), updated:Date.now()})); }catch(_){}
   }
   var bal=read();
+  window.addEventListener?.('storage',function(event){
+    if(event.key!==KEY) return;
+    var next=read();
+    if(next!==bal){ bal=next; emit('sync'); }
+  });
   var api={
     get:function(){ return bal; },
     balance:function(){ return bal; },
-    set:function(v){ bal=Math.max(0,Math.floor(Number(v)||0)); write(bal); emit('set'); return bal; },
-    debit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); if(bal<a) return false; bal-=a; write(bal); emit(reason||'debit'); return true; },
-    credit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); bal+=a; write(bal); emit(reason||'credit'); return bal; },
+    set:function(v){ bal=Math.max(0,Math.round((Number(v)||0)*100)/100); write(bal); emit('set'); return bal; },
+    debit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); bal=read(); if(bal<a) return false; bal-=a; write(bal); emit(reason||'debit'); return true; },
+    credit:function(a, reason){ a=Math.max(0,Math.floor(Number(a)||0)); bal=read()+a; write(bal); emit(reason||'credit'); return bal; },
     reset:function(){ bal=0; write(bal); emit('reset'); return bal; },
     subscribe:function(fn){ if(typeof fn==='function') listeners.push(fn); return function(){ listeners=listeners.filter(function(x){return x!==fn;}); }; },
     onChange:function(fn){ return api.subscribe(fn); },
